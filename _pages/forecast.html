@@ -191,113 +191,70 @@ title: "Weather"
   .mg-tip-word { font-weight: 600; margin: 1px 0 4px; }
   .mg-tip-sub { color: var(--faint); font-size: 11px; }
 
-  /* ------------------------------------------------- the hour-by-hour grid --
-
-     Windguru's shape, because for "is Thursday afternoon sailable" it is the
-     right one: every parameter in a column, every hour in a row of its own, and
-     the answer found by reading down rather than by measuring a curve against
-     an axis.
-
-     The whole thing is one scroller with a frozen label column. The alternative
-     — labels in a separate table beside it — drifts out of vertical alignment
-     the moment a row wraps, and there is no way to keep two tables' row heights
-     in step that survives a font the reader has overridden. */
-  .mg-table-wrap {
-    background: var(--panel); border: 1px solid var(--border);
-    border-radius: 6px; overflow: hidden;
-  }
+  /* Forecast tables stack by day; smaller screens split each day into
+     time blocks with repeated row labels and no horizontal scroll region. */
+  .mg-table-wrap { min-width: 0; }
   .mg-table-wrap[hidden] { display: none; }
-  .mg-table-scroll { overflow-x: auto; overflow-y: hidden; }
+  .mg-table-stack { display: grid; gap: 16px; min-width: 0; }
+  .mg-table-block {
+    min-width: 0; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 6px;
+  }
   .mg-table {
-    border-collapse: separate; border-spacing: 0;
-    font-size: 11px; font-variant-numeric: tabular-nums;
-    /* The grid is read by scanning a row, and a proportional font makes a row
-       of numbers ripple. Everything here is a measurement. */
+    width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0;
+    font-size: 12px; font-variant-numeric: tabular-nums;
     font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   }
+  .mg-table caption {
+    font: 600 14px ui-sans-serif, system-ui, sans-serif;
+    color: var(--text); text-align: left; padding: 10px 12px;
+  }
+  .mg-table caption.today { color: var(--accent); }
+  .mg-table caption .mg-time-range {
+    display: inline-block; font-weight: 500; color: var(--muted); margin-left: 8px;
+  }
   .mg-table th, .mg-table td {
-    padding: 0 2px; text-align: center; white-space: nowrap;
-    border-right: 1px solid transparent; line-height: 1.55;
+    padding: 4px 3px; text-align: center;
+    border-right: 1px solid transparent; line-height: 1.4;
   }
-  /* The frozen column. `left: 0` plus a background is the whole trick; the
-     z-index keeps it over the cells that scroll beneath it, and the right
-     border is what stops the two reading as one surface. */
   .mg-table th.mg-lab {
-    position: sticky; left: 0; z-index: 2;
-    background: var(--panel); color: var(--muted);
-    text-align: right; padding: 0 9px 0 10px; font-weight: 500;
-    border-right: 1px solid var(--border);
-    /* Narrow enough to leave the data room on a phone, wide enough that
-       "Wind gusts km/h" does not wrap to three lines. */
-    min-width: 104px; max-width: 104px;
+    background: var(--panel); color: var(--muted); text-align: left;
+    padding: 4px 8px; font-weight: 500; border-right: 1px solid var(--border);
+    overflow-wrap: anywhere;
   }
-  .mg-table th.mg-lab .u { color: var(--faint); font-size: 10px; }
-  /* Wide enough for a four-digit pressure with air around it. Everything else
-     in the grid is two or three characters; pressure is the row that sets the
-     column width, and at 27 px the 1020s ran into one another. */
-  .mg-table td { min-width: 30px; }
-  /* The day band across the top. One cell per local day, spanning its hours. */
-  .mg-table th.mg-day {
-    background: var(--panel); color: var(--text);
-    font-weight: 600; font-size: 11.5px; padding: 3px 0 2px;
-    border-bottom: 1px solid var(--border);
-  }
-  /* The label slides along inside its own day.
-
-     A day is up to 24 columns wide and the label was centred in it, so the
-     moment the grid was scrolled — which it is on open, to bring "now" into
-     view — the current day's name had gone off the left edge and the only
-     name on screen belonged to a day you were not looking at. Sticking the
-     label rather than the cell keeps it inside its day for as long as any of
-     that day is visible, and hands over exactly at the boundary. The offset
-     clears the frozen label column. */
-  .mg-table th.mg-day > span {
-    position: sticky; left: 108px; display: inline-block;
-  }
-  .mg-table th.mg-day.today { color: var(--accent); }
+  .mg-table th.mg-lab .u { color: var(--muted); font-size: 11px; display: block; }
+  .mg-table td { white-space: nowrap; }
   .mg-table th.mg-hr {
-    color: var(--faint); font-weight: 500; font-size: 10px;
-    padding-bottom: 2px; border-bottom: 1px solid var(--border);
+    color: var(--muted); font-weight: 600; font-size: 12px;
+    border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
   }
-  /* The alternating day wash, and the rule at every local midnight. Both are
-     carried on the cells rather than drawn over them, so they scroll with the
-     data and never need a second pass to stay registered with it. */
   .mg-table .alt { background: var(--mg-alt); }
-  .mg-table .dayedge { border-left: 1px solid var(--border); }
-  /* Where one model hands over to the next. Heavier than a midnight, dashed,
-     because it is a change in who is speaking rather than a change in time. */
   .mg-table .joinedge { border-left: 2px dashed var(--mg-join); }
-  .mg-table tr.sep td, .mg-table tr.sep th.mg-lab { padding-top: 5px; }
-  .mg-table .dir { font-size: 15px; line-height: 1.1; color: var(--text); }
+  .mg-table .dir { font-size: 17px; line-height: 1.1; color: var(--text); }
   .mg-table .nil { color: var(--faint); }
-  /* The column under the pointer, lit the same way the chart's crosshair lights
-     one. The two views share a hover index, so moving between them keeps the
-     hour you were looking at. */
   .mg-table .hot { box-shadow: inset 0 0 0 9999px var(--mg-hot); }
-  /* Now. A single column edge rather than a band: at six-hourly spacing out in
-     the long range a band would be six hours wide and claim a precision the
-     chart does not have. */
   .mg-table .nowedge { border-left: 2px solid var(--accent); }
   :root { --mg-alt: rgba(16,32,39,.028); --mg-hot: rgba(13,71,161,.09);
           --mg-join: rgba(16,32,39,.34); }
-  /* The Beaufort key under the grid, and the same key under the wind panel of
-     the chart — one scale, stated once, in the one place both views can point
-     at. */
   .mg-key {
-    display: flex; align-items: center; gap: 2px; flex-wrap: wrap;
-    font-size: 10px; color: var(--muted); padding: 7px 10px 8px;
-    border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap;
+    font-size: 12px; color: var(--muted); padding: 10px 12px; margin-bottom: 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
   }
-  /* Outlined, because the bottom of the ramp is very nearly the page. Force 0
-     is a near-white tint by design — most hours of most weeks are calm, and a
-     scale that shouts at them has nothing left for the one gale — but in the
-     key that same tint is an invisible swatch beside a visible number. */
+  .mg-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .mg-key .sw {
-    width: 22px; height: 11px; display: inline-block; border-radius: 2px;
+    width: 22px; height: 12px; display: inline-block; border-radius: 2px;
     box-shadow: inset 0 0 0 1px rgba(128,142,156,.45);
   }
-  .mg-key .lab { margin: 0 7px 0 2px; }
-  .mg-key .cap { margin-right: 6px; color: var(--faint); }
+  .mg-key .cap { font-weight: 600; }
+  #mg-info { margin-bottom: 14px; }
+  #mg-info .mg-sub { font-size: 13px; margin: 4px 0; }
+  @media (max-width: 620px) {
+    .mg-table { font-size: 11px; }
+    .mg-table th, .mg-table td { padding: 4px 2px; }
+    .mg-table th.mg-lab { padding: 4px 6px; }
+    .mg-table caption { font-size: 13px; }
+  }
   /* The NDVI panel's two extra pieces.
 
      The chart goes *under* the map rather than beside it because the two are
@@ -1014,7 +971,6 @@ title: "Weather"
     <div class="mg-head">
       <div>
         <h2 id="mg-place">Point forecast</h2>
-        <p class="mg-sub" id="mg-sub">—</p>
       </div>
       <div class="group" style="margin-left:14px">
         <label>Place</label>
@@ -1030,37 +986,29 @@ title: "Weather"
         <label>View</label>
         <div class="btns" id="mg-views"></div>
       </div>
-      <div class="group" style="margin-left:14px">
-        <label>Wind</label>
-        <div class="btns" id="mg-units"></div>
-      </div>
       <span class="spacer"></span>
-      <div class="mg-now" id="mg-now"></div>
     </div>
     <div class="mg-wrap" id="mg-wrap">
       <canvas id="mg-canvas"></canvas>
       <div class="mg-tip" id="mg-tip"></div>
     </div>
-    <!-- The grid is a real table rather than a second canvas: its cells are
-         text a reader expects to be able to select, its row labels want to
-         stay put under a horizontal scroll (position: sticky does that for
-         free), and 133 columns of it scroll with momentum on a phone only
-         because the browser is doing the scrolling. -->
+    <!-- Daily tables wrap into smaller time blocks to fit the page width. -->
     <div class="mg-table-wrap" id="mg-table-wrap" hidden>
-      <div class="mg-table-scroll" id="mg-table-scroll"></div>
-      <!-- Outside the scroller. Inside it, the key scrolled away with the
-           grid: the table opens scrolled to "now", which took the legend with
-           it and left forces 0–8 off the left edge of a legend that is the
-           whole point of the colouring. -->
       <div class="mg-key" id="mg-key"></div>
+      <div class="mg-table-stack" id="mg-table-stack"></div>
     </div>
     <p class="desc" id="mg-desc"></p>
   </section>
 
   <footer>
     <details>
-      <summary>Data sources, projection and keyboard shortcuts</summary>
+      <summary>Info — data sources, projection and keyboard shortcuts</summary>
       <div class="body">
+        <div id="mg-info" hidden>
+          <b>Current forecast and credits.</b>
+          <p class="mg-sub" id="mg-sub"></p>
+          <p class="mg-sub" id="mg-now"></p>
+        </div>
         <b>Data.</b> DWD ICON-EU 0.0625°, native over Malta and subsampled to
         0.25° over the Central Mediterranean; ItaliaMeteo-Arpae ICON-2I
         0.025 × 0.02° (CC BY 4.0), hourly to +72 h, Malta only — its domain
@@ -1085,9 +1033,7 @@ title: "Weather"
         shower shades deeper on the coarser model.<br />
         <b>Meteogram.</b> Three models spliced end to end, each carrying the
         chart as far as it goes: ICON-2I hourly to +72 h, ICON-EU three-hourly
-        to +120 h, then IFS to +360 h. A rule and a label mark every handover
-        and the shading deepens behind each one, because a change of model is
-        not a change in the weather and must not read as one.
+        to +120 h, then IFS to +360 h. The extended chart marks the IFS handover.
         <i>Forecast</i> shows the first two, which is the chart as it stood
         before the long range existed; <i>Extended</i> adds the third. Two
         views rather than one because the axis is linear in time — drawn
@@ -1115,13 +1061,11 @@ title: "Weather"
         about a cell. The wind colouring is the Beaufort scale in both, from
         one ramp, so a colour means the same force in the grid as it does at
         the matching height of the chart's wind fill; the chart carries the
-        scale down its right-hand gutter and the grid carries it under the
-        last row. Wind reads in km/h or m/s, remembered between visits — the
-        payload is m/s, which is what the models integrate in, and the colours
-        are keyed on force so they do not move when the unit does. The view
-        travels in the link (<code>#meteogram/malta/table</code>) but the unit
-        does not: the view is something you are showing someone, the unit is
-        something you prefer.<br />
+        scale down its right-hand gutter and the tables carry it above the
+        first day. Wind speeds are shown in km/h. Tables are grouped by local day
+        and split into smaller time blocks to fit the screen, with every forecast
+        hour preserved. The view travels in the link
+        (<code>#meteogram/malta/table</code>).<br />
         <b>Cloud cross-section.</b> The shading behind the rain bars is cloud
         fraction on nineteen pressure levels from 1000 to 30 hPa, and it is
         the one thing on this page that does not come from the institution
@@ -1132,16 +1076,15 @@ title: "Weather"
         publish cloud on pressure levels at all. Open-Meteo redistributes the
         same DWD ICON data and will answer for one point, so the same
         information costs 9 KB. That makes the panel a <i>different model</i>
-        from the lines above it — ICON seamless rather than ICON-2I — and it
-        is named in the subtitle for the same reason every handover along the
-        time axis is named. It runs to +192 h where the chart runs to +360, so
+        from the lines above it — ICON seamless rather than ICON-2I — and its
+        source and credit are listed in the forecast details above. It runs to +192 h where the chart runs to +360, so
         on the extended view it stops two-thirds of the way across and says
         so; a panel that simply went blank would read as "no cloud", which is
         the opposite of what it means. The vertical axis is linear in
         pressure, which is the model's own coordinate — hence the unevenly
         spaced kilometre labels — and those labels are this run's geopotential
-        heights rather than a standard atmosphere. The cloud strip under the
-        symbols is still total cover, and still spans the whole chart.<br />
+        heights rather than a standard atmosphere. Total cloud cover is shown
+        in the table.<br />
         <b>What is not here.</b> Precipitation <i>probability</i> and the
         freezing level. The first needs an ensemble and this is a
         deterministic chain; the second is a field the pipeline does not
@@ -1256,7 +1199,7 @@ const OBS_EMBED_URL = 'https://ryanvella9.github.io/malta-forecast-charts/obs/?e
    which count steps rather than assume an interval. */
 const DOMAIN_META = {};
 for (const [k, d] of Object.entries(PANEL.domains)) {
-  DOMAIN_META[k] = { label: d.label, extent: d.extent };
+  DOMAIN_META[k] = { label: d.label.replace(/Zürich/g, 'Zurich'), extent: d.extent };
 }
 // Which model each domain opens with. ICON-2I only covers Malta, and over Malta
 // it is the better answer, so that is where the Malta panel starts.
@@ -2196,11 +2139,6 @@ const state = {
      the grid should not have to re-choose it every visit. The URL still wins
      when there is one, so a shared link opens on the view it was shared from.*/
   mgView: mgPref('mgView', 'graphs', ['graphs', 'table']),
-  // Wind is m/s in the payload and in every model behind it. Neither of these
-  // is a conversion of "the real" unit: km/h is what the rest of this page has
-  // always shown a reader, m/s is what the data is, and the choice is kept for
-  // the same reason the view is.
-  mgUnit: mgPref('mgUnit', 'kmh', ['kmh', 'ms']),
   // The synoptic level the tab reopens on. 500 hPa is where a reader starts
   // reading a synoptic situation, so it is where the tab starts — and, since
   // the page now opens on the synoptic chart, where the whole page starts.
@@ -5960,7 +5898,7 @@ const mgCtx = mgCanvas.getContext('2d');
    the selector can say where each one is without a second table. */
 const MG_PLACES = {
   valletta: { label: 'Valletta', file: 'meteogram_icon2i.js', global: 'MGRAM', domain: 'malta' },
-  zurich: { label: 'Zürich', file: 'meteogram_zurich.js', global: 'MGRAM_ZURICH', domain: 'zurich' },
+  zurich: { label: 'Zurich', file: 'meteogram_zurich.js', global: 'MGRAM_ZURICH', domain: 'zurich' },
 };
 
 /* Two ranges out of one payload.
@@ -6110,25 +6048,11 @@ const MG_VIEWS = {
   table: { label: 'Table' },
 };
 
-/* Wind in the payload is m/s, which is what every model behind this chart
-   integrates in. km/h is the default because it is what the rest of this page
-   has always shown and what most readers of a land forecast think in; m/s is
-   one press away for anyone who would rather read the model's own number.
-
-   `dp` is not cosmetic. At one decimal place km/h implies a tenth of a km/h
-   from a field whose own error is metres per second, and a column of 11.3 /
-   14.8 / 9.6 is harder to scan than 11 / 15 / 10 for no gain. m/s keeps its
-   decimal because dropping it would quantise a 0–12 range into thirteen
-   steps and flatten exactly the variation the chart is about. */
-const MG_UNITS = {
-  kmh: { label: 'km/h', k: 3.6, dp: 0 },
-  ms: { label: 'm/s', k: 1, dp: 1 },
-};
-const mgU = () => MG_UNITS[state.mgUnit] || MG_UNITS.kmh;
-// m/s in, reader's unit out. Everything that prints a wind speed goes through
-// these two, so adding a third unit is one entry in the table above.
-const mgWind = (ms) => ms * mgU().k;
-const mgWindTxt = (ms) => mgWind(ms).toFixed(mgU().dp);
+/* Model wind speeds are m/s; all forecast readouts use km/h. */
+const MG_WIND_UNIT = { label: 'km/h', k: 3.6, dp: 0 };
+const mgU = () => MG_WIND_UNIT;
+const mgWind = (ms) => ms * MG_WIND_UNIT.k;
+const mgWindTxt = (ms) => mgWind(ms).toFixed(0);
 
 function mgBuildToggle(boxId, table, cur, onPick) {
   const box = $(boxId);
@@ -6151,14 +6075,6 @@ function buildMgViewButtons() {
        step array, so the hour under the pointer in the chart is the column
        highlighted in the grid — switching view to check a number should not
        cost you your place. */
-    showView('mgram');
-  });
-}
-
-function buildMgUnitButtons() {
-  mgBuildToggle('mg-units', MG_UNITS, state.mgUnit || 'kmh', (key) => {
-    state.mgUnit = key;
-    mgSetPref('mgUnit', key);
     showView('mgram');
   });
 }
@@ -6236,7 +6152,7 @@ function mgPalette(css) {
    to a hundredth of a degree over this century, which is a great deal better
    than the half-degree the disc subtends — and all it is asked for here is
    "up or down", plus which side of civil twilight. Lifted unchanged: it is
-   the one thing that lets Malta and Zürich share a renderer. */
+   the one thing that lets Malta and Zurich share a renderer. */
 function mgSunElev(date, lat, lon) {
   const rad = Math.PI / 180;
   const n = date.getTime() / 86400000 + 2440587.5 - 2451545.0;
@@ -6506,7 +6422,7 @@ const mgRH = (t, td) => Math.max(0, Math.min(100, 100 * mgEs(td) / mgEs(t)));
 
 /* Steadman's apparent temperature — the one formula that covers both ends of
    this chart: it adds the humidity load that makes 33 °C in Valletta feel like
-   38, and subtracts the wind chill that makes 4 °C in Zürich feel like 1. */
+   38, and subtracts the wind chill that makes 4 °C in Zurich feel like 1. */
 function mgFeels(t, td, wind) {
   const e = mgRH(t, td) / 100 * 6.105 * Math.exp(17.27 * t / (237.7 + t));
   return t + 0.33 * e - 0.70 * wind - 4.00;
@@ -6566,7 +6482,7 @@ function mgBftRGB(ms) {
 }
 
 /* Temperature, as a diverging ramp through the range this page actually sees:
-   Zürich in January at one end, Malta in August at the other. Anchored every
+   Zurich in January at one end, Malta in August at the other. Anchored every
    ten degrees and interpolated between, with the pale band deliberately placed
    over 5–20 °C so that a comfortable day reads as unremarkable and the colour
    is spent on the ends. */
@@ -7285,7 +7201,7 @@ function mgTempPanel(c, d, P, L, pal, ink, X, Xi) {
 
   for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) {
     const y = Math.round(Y(t)) + 0.5;
-    // Freezing gets a solid rule and the rest get a faint one. On the Zürich
+    // Freezing gets a solid rule and the rest get a faint one. On the Zurich
     // chart it is the single most consulted line on the panel, and a reader
     // should never have to count gridlines to find it.
     const zero = Math.abs(t) < 1e-9;
@@ -7320,7 +7236,7 @@ function mgTempPanel(c, d, P, L, pal, ink, X, Xi) {
 
        Ramping the alpha with height puts the colour where the information is.
        The floor is 0.30 rather than 0 because a cold run sits low in its own
-       panel — Zürich in January is a curve near the bottom — and a fade to
+       panel — Zurich in January is a curve near the bottom — and a fade to
        nothing would leave that chart with no fill at all. */
     const a = 0.30 + 0.58 * (s / stops);
     g.addColorStop(s / stops, mgRgba(
@@ -7928,11 +7844,8 @@ function mgHourAxis(c, d, P, L, pal, ink, X) {
    does the wind drop" is a chart question, "what exactly is it doing at 15:00
    Thursday" is a grid one.
 
-   Rendered as HTML rather than onto the canvas. The cells are numbers a reader
-   will want to select and copy, the label column wants to freeze under a
-   horizontal scroll, and 133 columns want to scroll with momentum on a phone —
-   all three come free from the browser and would each be a project on a
-   canvas. */
+   HTML keeps values selectable. Tables are grouped by local day and split
+   into time blocks that fit the available width, repeating the row labels. */
 
 /* Every row of the grid, in the order a reader works down them: wind first,
    because it is the row most people open this view for; then the thermal
@@ -8012,138 +7925,88 @@ function mgRows(d, P) {
 
 function renderMgTable() {
   const d = MG.data;
-  const host = $('mg-table-scroll');
+  const host = $('mg-table-stack');
   if (!d || !host) return;
-  const P = mgPrepare(d);
-  const n = d.steps.length;
-  const rows = mgRows(d, P);
-  const joins = mgJoins(d);
-  const joinAt = new Set(joins.map((j) => j.from));
-
+  const P = mgPrepare(d), n = d.steps.length, rows = mgRows(d, P);
+  const joinAt = new Set(mgJoins(d).map((j) => j.from));
   const fmtHr = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit', hour12: false, timeZone: d.tz });
-
-  // Where "now" falls: the first step at or after it. One edge, not a band —
-  // at six-hourly spacing a band would be six hours wide and claim a precision
-  // the chart does not have.
+  const fmtDay = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'short', timeZone: d.tz });
+  const esc = (v) => String(v).replace(/[&<>"]/g, (ch) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const nowMs = Date.now();
-  let nowAt = -1;
-  for (let i = 0; i < n; i++) {
-    if (P.at(d.steps[i]).getTime() >= nowMs) { nowAt = i; break; }
-  }
-
-  // Column groups, one per local day, in step order.
+  const nowAt = d.steps.findIndex((h) => P.at(h).getTime() >= nowMs);
+  const width = host.getBoundingClientRect().width;
+  const labelWidth = width < 620 ? 104 : 136;
+  // Four-digit pressure readings set the minimum width. Keep every timestep;
+  // reflow columns into additional tables instead of sampling away hours.
+  const capacity = Math.max(1, Math.floor((width - labelWidth - 2) / 40));
   const groups = [];
   for (let i = 0; i < n; i++) {
-    const k = P.dayOf[i];
-    if (groups.length && groups[groups.length - 1].key === k) groups[groups.length - 1].n++;
-    else groups.push({ key: k, n: 1, at: i });
+    const key = P.dayOf[i];
+    if (groups.length && groups[groups.length - 1].key === key) groups[groups.length - 1].n++;
+    else groups.push({ key, n: 1, at: i });
   }
   const dayByKey = new Map(P.days.map((x) => [x.key, x]));
-
-  const esc = (s) => String(s).replace(/[&<>"]/g, (ch) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-
-  // Per-column classes, worked out once and reused by every row rather than
-  // recomputed nine times.
-  const cls = [];
-  for (let i = 0; i < n; i++) {
-    const a = [];
-    const gi = groups.findIndex((g) => i >= g.at && i < g.at + g.n);
-    if (gi % 2) a.push('alt');
-    if (groups[gi] && groups[gi].at === i && i > 0) a.push('dayedge');
-    if (joinAt.has(i)) a.push('joinedge');
-    if (i === nowAt) a.push('nowedge');
-    cls.push(a);
-  }
-
-  let html = '<table class="mg-table"><thead><tr><th class="mg-lab"></th>';
-  for (const g of groups) {
-    const day = dayByKey.get(g.key);
-    const lab = day ? (day.name || `${day.wd} ${day.date}`) : g.key;
-    html += `<th class="mg-day${day && day.today ? ' today' : ''}" colspan="${g.n}">`
-      + `<span>${esc(lab)}</span></th>`;
-  }
-  html += '</tr><tr><th class="mg-lab"></th>';
-  for (let i = 0; i < n; i++) {
-    html += `<th class="mg-hr ${cls[i].join(' ')}">${esc(fmtHr.format(P.at(d.steps[i])))}</th>`;
-  }
-  html += '</tr></thead><tbody>';
-
-  for (const r of rows) {
-    html += `<tr><th class="mg-lab">${esc(r.lab)}`
-      + (r.unit ? ` <span class="u">${esc(r.unit)}</span>` : '') + '</th>';
-    for (let i = 0; i < n; i++) {
-      const bg = r.bg ? r.bg(i) : null;
-      const style = bg ? ` style="background:${mgRgba(bg, 1)};color:${mgInkOn(bg)}"` : '';
-      let body;
-      if (r.arrow) {
-        /* The glyph is turned, not swapped for one of sixteen arrow
-           characters: a rotation is exact at every degree the model reports,
-           and the sixteen-way set would quantise the direction twice — once
-           into a compass point and again into whichever glyph the font has.
-           The compass point still goes in the title, where it is a label
-           rather than a measurement. */
-        const rot = (d.dir[i] + 180) % 360;
-        body = `<span class="dir" style="display:inline-block;transform:rotate(${rot.toFixed(0)}deg)">&#8593;</span>`;
-      } else {
-        const t = r.txt(i);
-        body = t === '' ? '<span class="nil">·</span>' : esc(t);
+  let html = '';
+  for (const [gi, group] of groups.entries()) {
+    const day = dayByKey.get(group.key);
+    const blockSize = Math.ceil(group.n / Math.ceil(group.n / capacity));
+    for (let start = group.at; start < group.at + group.n; start += blockSize) {
+      const end = Math.min(start + blockSize, group.at + group.n);
+      const count = end - start;
+      const date = fmtDay.format(P.at(d.steps[start]));
+      const title = (day && day.name ? day.name + ' · ' : '') + date;
+      const hours = fmtHr.format(P.at(d.steps[start])) + ':00'
+        + (count > 1 ? '–' + fmtHr.format(P.at(d.steps[end - 1])) + ':00' : '');
+      const cls = (i) => [gi % 2 ? 'alt' : '', joinAt.has(i) ? 'joinedge' : '', i === nowAt ? 'nowedge' : ''].filter(Boolean).join(' ');
+      html += '<div class="mg-table-block"><table class="mg-table">'
+        + `<caption class="${day && day.today ? 'today' : ''}">${esc(title)}<span class="mg-time-range">${esc(hours)}</span></caption>`
+        + `<colgroup><col style="width:${labelWidth}px"><col span="${count}"></colgroup>`
+        + '<thead><tr><th class="mg-lab" scope="col">Time<span class="u">local</span></th>';
+      for (let i = start; i < end; i++) {
+        html += `<th scope="col" class="mg-hr ${cls(i)}">${esc(fmtHr.format(P.at(d.steps[i])))}</th>`;
       }
-      html += `<td class="${cls[i].join(' ')}"${style} data-i="${i}">${body}</td>`;
+      html += '</tr></thead><tbody>';
+      for (const r of rows) {
+        html += `<tr><th scope="row" class="mg-lab">${esc(r.lab)}`
+          + (r.unit ? ` <span class="u">${esc(r.unit)}</span>` : '') + '</th>';
+        for (let i = start; i < end; i++) {
+          const bg = r.bg ? r.bg(i) : null;
+          const style = bg ? ` style="background:${mgRgba(bg, 1)};color:${mgInkOn(bg)}"` : '';
+          let body;
+          if (r.arrow) {
+            const rot = (d.dir[i] + 180) % 360;
+            body = `<span class="dir" title="${esc(r.txt(i))}" aria-label="${esc(r.txt(i))}" style="display:inline-block;transform:rotate(${rot.toFixed(0)}deg)">&#8593;</span>`;
+          } else {
+            const text = r.txt(i);
+            body = text === '' ? '<span class="nil">·</span>' : esc(text);
+          }
+          html += `<td class="${cls(i)}"${style} data-i="${i}">${body}</td>`;
+        }
+        html += '</tr>';
+      }
+      html += '</tbody></table></div>';
     }
-    html += '</tr>';
   }
-  html += '</tbody></table>';
   host.innerHTML = html;
-
-  /* The Beaufort key: the grid's legend for its two wind rows, and the same
-     scale the chart puts down its right-hand gutter. Rendered into its own
-     element outside the scroller so it stays put while the grid moves. */
   let key = '<span class="cap">Beaufort</span>';
   for (let b = 0; b <= 11; b++) {
     const ms = b === 0 ? 0 : (MG_BFT[b - 1] + MG_BFT[b]) / 2;
-    key += `<span class="sw" style="background:${mgRgba(mgBftRGB(ms), 1)}"></span>`
-      + `<span class="lab">${b}</span>`;
+    key += `<span class="mg-key-item"><span class="sw" style="background:${mgRgba(mgBftRGB(ms), 1)}"></span><span>${b}</span></span>`;
   }
   $('mg-key').innerHTML = key;
-
-  /* Hover is shared with the chart, so the hour you were looking at survives a
-     view switch. Delegated to the table rather than bound per cell: 1200 cells
-     is 1200 listeners otherwise, and they would all have to be torn down on
-     every re-render. */
-  const tbl = host.querySelector('.mg-table');
-  tbl.addEventListener('pointermove', (e) => {
+  // Delegate across all stacked tables; replacing handlers avoids accumulating
+  // listeners when a resize reflows the time blocks.
+  host.onpointermove = (e) => {
     const td = e.target.closest('td[data-i]');
-    if (!td) return;
-    const i = +td.dataset.i;
-    if (i === MG.hover) return;
-    MG.hover = i;
-    mgHotColumn(tbl, i);
-  });
-  tbl.addEventListener('pointerleave', () => {
-    MG.hover = null;
-    mgHotColumn(tbl, -1);
-  });
-  mgHotColumn(tbl, MG.hover === null ? -1 : MG.hover);
-
-  /* Opened scrolled to now rather than to the start of the run.
-
-     A run is up to six hours old by the time it is read, and on the extended
-     range the first visible columns can be most of a day in the past. Scrolled
-     so that now sits a little in from the left edge, which leaves the hours
-     just gone visible — they are the ones you check the forecast against.
-
-     Once only, keyed on what is being shown. A re-render happens on every
-     resize and on every unit change, and re-homing the scroll each time would
-     throw away the reader's position mid-read — which is infuriating in
-     exactly the case the grid is for, scrolling out to Thursday. */
-  const token = `${state.mgPlace}/${state.mgRange}`;
-  if (nowAt > 0 && MG.tableHomed !== token) {
-    MG.tableHomed = token;
-    const cell = tbl.querySelector(`td[data-i="${nowAt}"]`);
-    if (cell) host.scrollLeft = Math.max(0, cell.offsetLeft - 160);
-  }
+    if (!td || +td.dataset.i === MG.hover) return;
+    MG.hover = +td.dataset.i;
+    mgHotColumn(host, MG.hover);
+  };
+  host.onpointerleave = () => { MG.hover = null; mgHotColumn(host, -1); };
+  mgHotColumn(host, MG.hover === null ? -1 : MG.hover);
 }
 
 /* Light one column. Cheap enough to do on every pointermove: it touches the
@@ -9357,7 +9220,8 @@ function showView(name) {
   state.view = name;
   // Radar has its own observed-data timestamp and source label inside the
   // panel, so the active forecast model/run in the header is misleading here.
-  $('cycles').hidden = name === 'radar' || name === 'obs';
+  $('cycles').hidden = name === 'radar' || name === 'obs' || name === 'mgram';
+  $('mg-info').hidden = name !== 'mgram';
   $('view-map').hidden = name !== 'map';
   $('view-mgram').hidden = name !== 'mgram';
   $('view-sat').hidden = name !== 'sat';
@@ -9392,12 +9256,11 @@ function showView(name) {
     buildMgPlaceButtons();
     buildMgRangeButtons();
     buildMgViewButtons();
-    buildMgUnitButtons();
-    $('mg-place').textContent = d ? d.place : 'Point forecast';
+    $('mg-place').textContent = d ? d.place.replace(/Zürich/g, 'Zurich') : 'Point forecast';
     if (d) {
       const init = new Date(d.init);
       const js = mgJoins(d);
-      /* The cross-section's model is named in the subtitle beside the chain
+      /* The cross-section's model is named in the info section beside the chain
          that produced the lines, not folded into it. It is not a fourth
          section of the same splice — it is a different model answering a
          different question over the same hours, and a reader comparing the
@@ -9515,7 +9378,7 @@ function syncHash() {
     /* The meteogram shows the whole run at once, so it has no frame to address
        — but it does have a place and a range, and both have to survive being
        copied out of the address bar. The place was hard-coded to malta here,
-       which meant a link sent from the Zürich chart opened Valletta. */
+       which meant a link sent from the Zurich chart opened Valletta. */
     const place = MG_PLACES[state.mgPlace || 'valletta'];
     /* The view goes in the link too, and before the range, because it is the
        bigger difference between two things someone might send you: "look at
