@@ -6932,18 +6932,18 @@ function mgDescribe(d) {
 function mgLayout(w, h, opts) {
   const narrow = w < 620;
   const compact = w < 900;
-  const padL = narrow ? 32 : 44;
+  const padL = narrow ? 56 : 76;
   /* The right gutter carries two things now — the Beaufort scale beside the
      wind panel and the altitude scale beside the cross-section — so it widens
      when the second one exists. Neither is ever dropped: Beaufort is the axis
      a reader is actively converting in their head, and an altitude panel with
      no altitude on it is a grey smear. */
-  const padR = opts.profile ? (narrow ? 34 : 72) : (narrow ? 29 : 56);
+  const padR = opts.profile ? (narrow ? 58 : 80) : (narrow ? 48 : 68);
   const padT = 6;
-  const padB = narrow ? 19 : 23;
-  const dayH = narrow ? 17 : 20;
+  const padB = narrow ? 48 : 56;
+  const dayH = narrow ? 22 : 26;
   const symH = narrow ? 35 : 45;
-  const gap = narrow ? 20 : 25;
+  const gap = narrow ? 37 : 42;
 
   const dayY = padT;
   const symY = dayY + dayH;
@@ -6951,18 +6951,10 @@ function mgLayout(w, h, opts) {
   const bot = h - padB;
   const avail = Math.max(120, bot - top - gap * 2);
 
-  /* Temperature gets the most height because it is the panel people read a
-     value off rather than a shape, and a 2 °C difference has to be visible.
-     A dry week collapses the rain panel to a slim lane that says so, and the
-     height goes to wind — which on a dry week is usually why you are here.
-
-     Unless there is a cross-section in it. Then the panel is carrying a
-     second quantity over fourteen vertical kilometres and the collapse would
-     squeeze nineteen levels into thirty pixels; it takes the largest share of
-     the three instead, which is also the proportion meteoblue gives it. */
+  /* Keep room for the side titles even in a dry forecast. The cloud
+     cross-section gets extra height when it carries an altitude scale. */
   const tempH = avail * (opts.profile ? 0.33 : 0.38);
   const precH = opts.profile ? avail * 0.36
-    : opts.dry ? Math.min(avail * 0.14, narrow ? 24 : 30)
     : avail * 0.26;
   const windH = avail - tempH - precH;
 
@@ -7223,8 +7215,8 @@ function mgDayBand(c, d, P, L, pal, X, chips) {
     // neighbour. Below 22 px it says nothing at all and lets the wash and the
     // midnight rule carry the division on their own.
     let txt = label;
-    c.font = mgF(`600 ${L.narrow ? 10.5 : 11.5}px`);
-    if (c.measureText(txt).width > w - 6) { txt = day.wd; c.font = mgF('600 10px'); }
+    c.font = mgF(`600 ${L.narrow ? 12 : 14}px`);
+    if (c.measureText(txt).width > w - 6) { txt = day.wd; c.font = mgF(`600 ${L.narrow ? 11 : 13}px`); }
     if (c.measureText(txt).width > w - 4) txt = '';
     /* Dropped outright when a handover chip is sitting where it would go.
 
@@ -7240,7 +7232,7 @@ function mgDayBand(c, d, P, L, pal, X, chips) {
     }
     if (txt) {
       c.fillStyle = day.today ? pal.accent : ink(0.86);
-      c.fillText(txt, cx, L.dayY + (L.narrow ? 12 : 14));
+      c.fillText(txt, cx, L.dayY + (L.narrow ? 16 : 19));
     }
   }
 }
@@ -7366,17 +7358,32 @@ function mgTempPanel(c, d, P, L, pal, ink, X, Xi) {
      the panel under its own annotation. Two numbers a day is what the eye is
      looking for anyway — and it is the same pair the day band is showing, so
      the two agree by construction. */
-  c.font = mgF(`600 ${L.narrow ? 9.5 : 10.5}px`);
+  c.font = mgF(`600 ${L.narrow ? 11 : 13}px`);
   c.textAlign = 'center';
+  const labels = [];
+  const labelH = L.narrow ? 13 : 15;
   for (const day of P.days) {
     if (day.count < 3) continue;
     for (const [idx, dy, va] of [[day.iHi, -7, 'alphabetic'], [day.iLo, 13, 'alphabetic']]) {
       if (idx < 0 || idx >= n) continue;
-      const x = Xi(idx);
+      let x = Xi(idx);
       if (x < L.x0 + 9 || x > L.x1 - 9) continue;
-      const y = Y(d.temp[idx]) + dy;
-      if (y < R.y + 7 || y > R.y + R.h - 2) continue;
       const txt = Math.round(d.temp[idx]) + '°';
+      const halfW = c.measureText(txt).width / 2 + 3;
+      const left = X(Math.max(d.steps[0], day.from)) + halfW + 2;
+      const right = X(Math.min(d.steps[n - 1], day.to)) - halfW - 2;
+      if (left <= right) x = clamp(x, left, right);
+      if (x - halfW < L.x0 || x + halfW > L.x1) continue;
+      let y = clamp(Y(d.temp[idx]) + dy, R.y + labelH, R.y + R.h - 3);
+      let box;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        box = { left: x - halfW, right: x + halfW, top: y - labelH, bottom: y + 3 };
+        if (!labels.some((b) => box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top)) break;
+        box = null;
+        y += Math.sign(dy) * (labelH + 4);
+      }
+      if (!box || box.top < R.y || box.bottom > R.y + R.h) continue;
+      labels.push(box);
       // A halo rather than a box: the fill behind these is a full-strength
       // ramp, and a box would punch a hole in the one thing the panel is for.
       c.textBaseline = va;
@@ -7389,14 +7396,14 @@ function mgTempPanel(c, d, P, L, pal, ink, X, Xi) {
   }
 
   // Axis numbers, outside the clip.
-  c.font = mgF(`500 ${L.narrow ? 9 : 10}px`);
+  c.font = mgF(`500 ${L.narrow ? 11 : 13}px`);
   c.textAlign = 'right';
   c.textBaseline = 'middle';
   for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) {
-    c.fillStyle = ink(0.50);
+    c.fillStyle = ink(0.70);
     c.fillText(String(Math.round(t)), L.x0 - 5, Y(t));
   }
-  mgCaption(c, L, ink, R.y, 'Temperature  °C');
+  mgAxisTitle(c, L, ink, R, 'Temperature (°C)');
 }
 
 /* ----------------------------------------------------------- precipitation --
@@ -7526,7 +7533,7 @@ function mgProfileAxis(c, d, L, pal, ink) {
   const R = L.rows.prec;
   const lv = prof.levels, z = prof.z;
 
-  c.font = mgF(`500 ${L.narrow ? 9 : 10}px`);
+  c.font = mgF(`500 ${L.narrow ? 11 : 13}px`);
   c.textAlign = 'left';
   c.textBaseline = 'middle';
   for (let k = 0; k <= 5; k++) {
@@ -7541,53 +7548,41 @@ function mgProfileAxis(c, d, L, pal, ink) {
     if (!(m >= 0)) continue;
     const km = m / 1000;
     const y = R.y + R.h - f * R.h;
-    c.fillStyle = ink(0.46);
+    c.fillStyle = ink(0.70);
     c.fillText(km < 10 ? km.toFixed(1) : String(Math.round(km)), L.x1 + 5, y);
   }
-  if (!L.narrow) {
-    c.save();
-    c.translate(L.x1 + (L.narrow ? 22 : 34), R.y + R.h / 2);
-    c.rotate(Math.PI / 2);
-    c.textAlign = 'center';
-    c.font = mgF('500 9px');
-    c.fillStyle = ink(0.42);
-    c.fillText('Altitude (km)', 0, 0);
-    c.restore();
-  }
+  mgAxisTitle(c, L, ink, R, 'Altitude (km)', true);
 }
 
-/* The greyscale key, right-aligned on the panel's caption line.
-
-   On the caption line rather than under the panel, which is where meteoblue
-   puts it, because that strip of the chart is already reserved for saying
-   what a panel is and there is no second empty line to spend. Six swatches,
-   the ramp's own break points, no units — the caption two inches to the left
-   already says "cloud cover". */
+/* Cloud-cover legend in the gap above the rain panel. Swatches and labels
+   share the available width, including on phones. */
 function mgProfileKey(c, d, L, pal, ink) {
-  if (!d.profile || L.narrow) return;
+  if (!d.profile) return;
   const R = L.rows.prec;
-  const sw = 13, sh = 7, gap = 1;
   const nS = MG_PROF_STOPS.length;
+  const gap = 2, sh = 10;
+  c.font = mgF(`500 ${L.narrow ? 11 : 13}px`);
+  const label = 'Cloud (%)';
+  const labelW = c.measureText(label).width + 10;
+  const sw = Math.min(L.narrow ? 23 : 27, (L.x1 - L.x0 - labelW) / nS - gap);
   const tone = pal.dark ? 222 : 92;
-  c.font = mgF('500 8.5px');
+  let x = L.x1 - nS * (sw + gap);
+  const y = R.y - (L.narrow ? 25 : 29);
+  c.fillStyle = ink(0.74);
+  c.textAlign = 'right';
+  c.textBaseline = 'middle';
+  c.fillText(label, x - 8, y + sh / 2);
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
-  const wTotal = nS * (sw + gap);
-  let x = L.x1 - wTotal;
-  const y = R.y - 10;
-  c.fillStyle = ink(0.42);
-  c.textAlign = 'right';
-  c.fillText('cloud %', x - 6, y + 7);
-  c.textAlign = 'center';
   for (let k = 0; k < nS; k++) {
     const al = 0.13 + 0.87 * (k / (nS - 1));
     c.fillStyle = `rgba(${tone},${tone},${tone},${al})`;
     c.fillRect(x, y, sw, sh);
-    c.strokeStyle = ink(0.16);
+    c.strokeStyle = ink(0.24);
     c.lineWidth = 1;
     c.strokeRect(x + 0.5, y + 0.5, sw - 1, sh - 1);
-    c.fillStyle = ink(0.42);
-    c.fillText(String(MG_PROF_STOPS[k]), x + sw / 2, y + sh + 8);
+    c.fillStyle = ink(0.74);
+    c.fillText(String(MG_PROF_STOPS[k]), x + sw / 2, y + sh + (L.narrow ? 12 : 15));
     x += sw + gap;
   }
 }
@@ -7612,7 +7607,7 @@ function mgProfileEnd(c, d, L, pal, ink, X) {
   c.lineWidth = 1;
   c.beginPath(); c.moveTo(x, R.y); c.lineTo(x, R.y + R.h); c.stroke();
   c.restore();
-  c.font = mgF(`500 ${L.narrow ? 8.5 : 9.5}px`);
+  c.font = mgF(`500 ${L.narrow ? 11 : 12}px`);
   c.textAlign = 'left';
   c.textBaseline = 'top';
   const txt = 'cloud profile ends';
@@ -7651,14 +7646,14 @@ function mgPrecPanel(c, d, P, L, pal, ink, X, Xi, dry) {
        cross-section is behind it, is a panel full of cloud. The caption still
        names the axis; the panel is left to speak for itself. */
     if (prof) mgProfileEnd(c, d, L, pal, ink, X);
-    mgCaption(c, L, ink, R.y, prof ? 'Rain  mm/h  ·  cloud cover' : 'Rain  mm/h');
+    mgAxisTitle(c, L, ink, R, 'Rain (mm/h)');
     return;
   }
 
   // Gridlines at the three rates the compressed scale is anchored on, so the
   // axis can be labelled with rates that mean something rather than with
   // fractions of whatever this week's maximum happened to be.
-  c.font = mgF(`500 ${L.narrow ? 9 : 10}px`);
+  c.font = mgF(`500 ${L.narrow ? 11 : 13}px`);
   c.textBaseline = 'middle';
   for (const r of [0.5, 2, 10]) {
     const y = Math.round(R.y + R.h - mgRainF(r) * R.h) + 0.5;
@@ -7669,7 +7664,7 @@ function mgPrecPanel(c, d, P, L, pal, ink, X, Xi, dry) {
     c.beginPath(); c.moveTo(L.x0, y); c.lineTo(L.x1, y); c.stroke();
     c.restore();
     c.textAlign = 'right';
-    c.fillStyle = ink(0.44);
+    c.fillStyle = ink(0.70);
     c.fillText(String(r), L.x0 - 5, y);
   }
 
@@ -7686,7 +7681,7 @@ function mgPrecPanel(c, d, P, L, pal, ink, X, Xi, dry) {
     c.fillRect(xa + 0.4, R.y + R.h - hgt, w, hgt);
   }
   if (prof) mgProfileEnd(c, d, L, pal, ink, X);
-  mgCaption(c, L, ink, R.y, prof ? 'Rain  mm/h  ·  cloud cover' : 'Rain  mm/h');
+  mgAxisTitle(c, L, ink, R, 'Rain (mm/h)');
 }
 
 /* -------------------------------------------------------------------- wind --
@@ -7754,7 +7749,7 @@ function mgWindPanel(c, d, P, L, pal, ink, X, Xi) {
   const rawStep = topU / 3.4;
   const nice = U.k === 1 ? [1, 2, 5, 10, 20] : [5, 10, 20, 25, 50, 100];
   const stepU = nice.find((s) => s >= rawStep) || nice[nice.length - 1];
-  c.font = mgF(`500 ${L.narrow ? 9 : 10}px`);
+  c.font = mgF(`500 ${L.narrow ? 11 : 13}px`);
   c.textAlign = 'right';
   c.textBaseline = 'middle';
   for (let v = stepU; v < topU; v += stepU) {
@@ -7762,7 +7757,7 @@ function mgWindPanel(c, d, P, L, pal, ink, X, Xi) {
     c.strokeStyle = ink(0.10);
     c.lineWidth = 1;
     c.beginPath(); c.moveTo(L.x0, y); c.lineTo(L.x1, y); c.stroke();
-    c.fillStyle = ink(0.50);
+    c.fillStyle = ink(0.70);
     c.fillText(String(v), L.x0 - 5, y);
   }
 
@@ -7772,14 +7767,14 @@ function mgWindPanel(c, d, P, L, pal, ink, X, Xi) {
      only useful if you can see which band of the fill each one names. Drawn in
      the right gutter, at the same vertical scale as the panel, so a horizontal
      glance from any point on the chart lands on its force. */
-  const bw = L.narrow ? 7 : 9;
+  const bw = L.narrow ? 10 : 13;
   const bx = L.x1 + (L.narrow ? 5 : 7);
   c.fillStyle = g;
   c.fillRect(bx, py, bw, ph);
   c.strokeStyle = ink(0.18);
   c.lineWidth = 1;
   c.strokeRect(bx + 0.5, py + 0.5, bw - 1, ph - 1);
-  c.font = mgF(`600 ${L.narrow ? 8.5 : 9.5}px`);
+  c.font = mgF(`600 ${L.narrow ? 11 : 13}px`);
   c.textAlign = 'left';
   c.textBaseline = 'middle';
   let lastY = 1e9;
@@ -7792,22 +7787,18 @@ function mgWindPanel(c, d, P, L, pal, ink, X, Xi) {
     const y = Y(mid);
     // Skip a number that would sit on the one above it — on a calm week the
     // whole scale is three forces tall and they would overprint.
-    if (lastY - y < 10) continue;
+    if (lastY - y < (L.narrow ? 14 : 17)) continue;
     lastY = y;
     c.fillStyle = ink(0.72);
     c.fillText(String(b), bx + bw + 2.5, y);
   }
-  // Named above the bar, so the column of bare numbers is not the only thing
-  // saying what scale this is. Horizontal: the rotated version it replaced
-  // was centred on the canvas edge and half of it fell off the right-hand
-  // side, which is a thing you only ever see in a screenshot.
-  if (!L.narrow) {
-    c.textAlign = 'left';
-    c.textBaseline = 'alphabetic';
-    c.font = mgF('500 9px');
-    c.fillStyle = ink(0.46);
-    c.fillText('Bft', bx - 1, py - 4);
-  }
+  c.save();
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+  c.font = mgF(`600 ${L.narrow ? 11 : 13}px`);
+  c.fillStyle = ink(0.74);
+  c.fillText('Bft', bx - 1, py - 7);
+  c.restore();
 
   /* Direction arrows, in their own lane.
 
@@ -7825,7 +7816,7 @@ function mgWindPanel(c, d, P, L, pal, ink, X, Xi) {
             (d.dir[i] + 180) * Math.PI / 180, ink(0.72));
   }
 
-  mgCaption(c, L, ink, R.y, `Wind  ${U.label}`);
+  mgAxisTitle(c, L, ink, { y: py, h: ph }, `Wind (${U.label})`);
 }
 
 /* A wind arrow: a shaft with a solid head, pointing along `ang` where 0 is up.
@@ -7850,13 +7841,17 @@ function mgArrow(c, x, y, r, ang, col) {
   c.restore();
 }
 
-/* A panel's name, sitting just above its top-left corner. */
-function mgCaption(c, L, ink, y, text) {
-  c.font = mgF(`500 ${L.narrow ? 9.5 : 10.5}px`);
-  c.textAlign = 'left';
-  c.textBaseline = 'alphabetic';
-  c.fillStyle = ink(0.52);
-  c.fillText(text, L.x0, y - 4);
+/* Axis titles sit beside the tick labels, centred on each plotted scale. */
+function mgAxisTitle(c, L, ink, R, text, right = false) {
+  c.save();
+  c.translate(right ? L.w - (L.narrow ? 12 : 20) : (L.narrow ? 14 : 22), R.y + R.h / 2);
+  c.rotate(right ? Math.PI / 2 : -Math.PI / 2);
+  c.font = mgF(`600 ${L.narrow ? 12 : 15}px`);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = ink(0.80);
+  c.fillText(text, 0, 0, Math.max(24, R.h - 8));
+  c.restore();
 }
 
 /* ---------------------------------------------------------------- the hours --
@@ -7869,16 +7864,16 @@ function mgHourAxis(c, d, P, L, pal, ink, X) {
   const n = d.steps.length;
   const h0 = d.steps[0], h1 = d.steps[n - 1];
   const pxPerH = (L.x1 - L.x0) / ((h1 - h0) || 1);
-  const want = (L.narrow ? 42 : 54) / pxPerH;
+  const want = (L.narrow ? 22 : 48) / pxPerH;
   const everyH = [1, 2, 3, 6, 12, 24, 48].find((s) => s >= want) || 48;
 
   const fmt = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit', hour12: false, timeZone: d.tz });
 
-  c.font = mgF(`500 ${L.narrow ? 9 : 9.5}px`);
+  c.font = mgF(`500 ${L.narrow ? 11 : 13}px`);
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
-  const y = L.plotBot + (L.narrow ? 12 : 14);
+  const y = L.plotBot + (L.narrow ? 17 : 21);
 
   /* Anchored on a local midnight and walked out from it, not on the init.
 
@@ -7909,13 +7904,18 @@ function mgHourAxis(c, d, P, L, pal, ink, X) {
       c.beginPath(); c.moveTo(mx, L.plotBot); c.lineTo(mx, L.plotBot + 3); c.stroke();
       continue;
     }
-    c.fillStyle = ink(0.46);
+    c.fillStyle = ink(0.70);
     c.fillText(lab, x, y);
     c.strokeStyle = ink(0.14);
     c.lineWidth = 1;
     const tx = Math.round(x) + 0.5;
     c.beginPath(); c.moveTo(tx, L.plotBot); c.lineTo(tx, L.plotBot + 3); c.stroke();
   }
+  c.font = mgF(`600 ${L.narrow ? 12 : 15}px`);
+  c.textAlign = 'center';
+  c.fillStyle = ink(0.80);
+  c.fillText('Local time (h)', (L.x0 + L.x1) / 2, L.h - (L.narrow ? 10 : 12));
+
 }
 
 /* ============================================================== the grid ==
