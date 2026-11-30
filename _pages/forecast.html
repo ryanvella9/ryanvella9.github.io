@@ -6212,20 +6212,16 @@ function mgPalette(css) {
     rain: mgRgba(rainC, 1), rainC,
     wind: mgRgba(windC, 1), windC,
     accent: css.getPropertyValue('--accent').trim() || '#0d47a1',
-    sun: dark ? '#ffc046' : '#f2a413',
-    moon: dark ? '#d5e3f2' : '#5f7789',
-    cloud: dark ? '#93a4b3' : '#c4d0d9',
-    cloudDim: dark ? '#6f7e8c' : '#dde5eb',
-    cloudDark: dark ? '#b4c3cf' : '#9dafbc',
-    /* Cloud after dark. Two symbols sit side by side in every day cell, one for
-       the daylight half and one for the night, and under an overcast sky they
-       would otherwise be the same grey blob twice: nothing in the glyph says
-       which half you are looking at. Night cloud is cooler and darker, which is
-       both the honest thing and the legible one. */
-    cloudN: dark ? '#6d7f90' : '#a9b7c4',
-    cloudDimN: dark ? '#55636f' : '#c6d0da',
-    cloudDarkN: dark ? '#8b9dab' : '#8395a7',
-    edge: dark ? 'rgba(226,236,245,.30)' : 'rgba(56,78,96,.38)',
+    sun: '#ffc52e',
+    moon: '#ffe6a3',
+    cloud: '#f4f6f8',
+    cloudDim: '#d7dfe6',
+    cloudDark: '#e4e9ee',
+    cloudN: '#edf2f7',
+    cloudDimN: '#c8d8e6',
+    cloudDarkN: '#dbe5ed',
+    edge: dark ? '#ffffff' : '#8da5b8',
+    stars: dark ? '#9fc7e9' : '#658aa9',
     snow: dark ? '#a5dcf7' : '#3f9ed6',
     // Two day tones, alternating. Kept under 4% so they read as structure and
     // never as data.
@@ -6289,163 +6285,67 @@ function mgWetClass(rate) {
   return 0;
 }
 
-/* Tapered rays and a disc with a little depth in it. Eight identical strokes
-   of constant width around a flat circle is what a sun looks like when it is
-   drawn by someone counting pixels; a ray that is wider where it leaves the
-   disc than at its tip is what it looks like when someone draws light. */
+/* Flat weather pictograms: fine golden rays, a cream crescent on a blue
+   disc, and outlined cloud silhouettes. Canvas paths stay crisp at any DPR. */
 function mgSun(c, x, y, r, col) {
-  const base = mgHex(col) || [242, 164, 19];
   c.save();
-  c.fillStyle = mgRgba(base, 1);
-  for (let k = 0; k < 8; k++) {
-    const a = k * TAU / 8 + Math.PI / 8;
-    const ux = Math.cos(a), uy = Math.sin(a);
-    const px = -uy, py = ux;                        // the ray's own normal
-    const r0 = r * 1.30, r1 = r * 1.92;
-    const hb = Math.max(0.8, r * 0.155);            // half-width at the root
-    const ht = Math.max(0.5, r * 0.075);            // and at the tip
-    const tx = x + ux * r1, ty = y + uy * r1;
+  c.strokeStyle = '#e9a900';
+  c.lineWidth = Math.max(0.85, r * 0.105);
+  c.lineCap = 'round';
+  for (let k = 0; k < 12; k++) {
+    const a = k * TAU / 12;
+    const outer = r * (k % 2 ? 1.55 : 1.80);
     c.beginPath();
-    c.moveTo(x + ux * r0 + px * hb, y + uy * r0 + py * hb);
-    c.lineTo(tx + px * ht, ty + py * ht);
-    // Round the tip by sweeping the short way across it rather than the long.
-    c.arc(tx, ty, ht, a + Math.PI / 2, a - Math.PI / 2, true);
-    c.lineTo(x + ux * r0 - px * hb, y + uy * r0 - py * hb);
-    c.closePath();
-    c.fill();
+    c.moveTo(x + Math.cos(a) * r * 1.22, y + Math.sin(a) * r * 1.22);
+    c.lineTo(x + Math.cos(a) * outer, y + Math.sin(a) * outer);
+    c.stroke();
   }
-  // Lit from the upper left, like everything else in the symbol set.
-  const g = c.createRadialGradient(x - r * 0.35, y - r * 0.40, r * 0.10, x, y, r * 1.06);
-  g.addColorStop(0, mgRgba(mgMix(base, [255, 255, 255], 0.42), 1));
-  g.addColorStop(1, mgRgba(mgMix(base, [0, 0, 0], 0.06), 1));
-  c.fillStyle = g;
+  c.fillStyle = col;
   c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  c.stroke();
   c.restore();
 }
-
-/* The moon.
-
-   Two things had to be got right, and the first attempt got neither.
-
-   The shape. A crescent has long pointed horns only when the bite circle is
-   very nearly as big as the disc it is taken out of. A bite much smaller than
-   the disc leaves a ball with a chip in it however far out it is pushed —
-   which is exactly what 0.72 r at 0.64 r produced, and it read as a grey
-   marble. 0.86 r at 0.44 r leaves a proper crescent with enough body to hold
-   together at the 21 px the night half of a narrow day cell gets.
-
-   The outline. The clouds are pale and need one. The moon must not have one:
-   growing the disc while shrinking the bite offsets BOTH boundaries, so the
-   edge is drawn around the outside of the crescent and around the inside of
-   its bite at once, and at 21 px those two lines close up into a ring with a
-   crescent floating in it. Contrast here comes from the colour instead.
-
-   Built as one path: the disc, then the bite as a reversed subpath, which the
-   nonzero fill rule turns into a hole. Punching it with the panel colour
-   instead would leave a pale scoop out of whatever the moon sits on. */
-const MG_MOON_D = 0.44;         // bite offset, in radii
-const MG_MOON_R = 0.86;         // bite radius
 
 function mgMoon(c, x, y, r, col) {
-  const base = mgHex(col) || [95, 119, 137];
-  const bx = r * MG_MOON_D, by = -r * 0.06, br = r * MG_MOON_R;
   c.save();
   c.translate(x, y);
-  c.rotate(-0.30);
-  /* Clipped to the disc before the crescent is filled, and that clip is the
-     whole correctness of this shape.
-
-     The crescent is drawn as the disc with the bite as a reversed subpath, so
-     the nonzero rule turns the overlap into a hole. But a bite big enough to
-     give the crescent horns necessarily reaches past the disc's rim — 0.44 r
-     out with a radius of 0.86 r extends to 1.30 r — and out there the reversed
-     subpath is not cutting anything: it is a closed path of its own with a
-     winding of -1, which is non-zero, so it fills. What gets painted without
-     this clip is the symmetric difference of the two circles: the crescent,
-     plus a second crescent outside it, which is precisely what it looked like.
-
-     Clipping to the disc first throws that outer lune away and leaves
-     disc-minus-bite, which is the moon. */
-  c.beginPath();
-  c.arc(0, 0, r, 0, TAU);
+  c.rotate(-0.18);
+  c.beginPath(); c.arc(0, 0, r, 0, TAU);
+  c.fillStyle = '#285779';
+  c.fill();
   c.clip();
-
-  const g = c.createLinearGradient(-r * 0.8, -r, r * 0.5, r);
-  g.addColorStop(0, mgRgba(mgMix(base, [255, 255, 255], 0.26), 1));
-  g.addColorStop(1, mgRgba(base, 1));
-  c.fillStyle = g;
-  c.beginPath();
-  c.arc(0, 0, r, 0, TAU);
-  c.closePath();
-  c.moveTo(bx + br, by);
-  c.arc(bx, by, br, 0, TAU, true);
-  c.closePath();
+  // Reverse the offset circle to cut a clean crescent from the lit disc.
+  const bx = r * 0.62, by = -r * 0.12, br = r * 0.98;
+  c.fillStyle = col;
+  c.beginPath(); c.arc(0, 0, r, 0, TAU); c.closePath();
+  c.moveTo(bx + br, by); c.arc(bx, by, br, 0, TAU, true); c.closePath();
   c.fill();
   c.restore();
 }
 
-/* The cloud silhouette: three lobes over a rounded base, every lobe kept inside
-   the base's own width so the outline closes as one shape.
-
-   `grow` inflates each lobe and the base by the same amount, which for a union
-   of discs and a rounded rectangle is an exact outward offset — so the edge is
-   drawn by filling the grown path in the edge colour and the plain path over
-   it. The previous version stroked the path instead, and a stroke follows every
-   subpath it is given, including the arcs buried inside the union: each cloud
-   came out as a visible clump of overlapping circles with seams across it,
-   which is what made them read as bubbles rather than as cloud. */
-const MG_CLOUD_TOP = 0.38;      // silhouette extent above the anchor, in w
-const MG_CLOUD_BOT = 0.26;      // and below it
-
-function mgCloudPath(c, x, y, w, grow) {
-  const g = grow || 0;
-  // Five lobes, no two the same size, riding a shallow stadium base. Three
-  // equal bumps read as three circles however cleanly the union is outlined —
-  // what makes a shape read as cloud is a top edge that never repeats itself.
-  const L = [
-    [-0.335, 0.055, 0.125],
-    [-0.185, -0.030, 0.180],
-    [ 0.005, -0.120, 0.245],
-    [ 0.195, -0.045, 0.190],
-    [ 0.350, 0.040, 0.135],
-  ];
-  c.beginPath();
-  for (const [lx, ly, lr] of L) c.arc(x + w * lx, y + w * ly, w * lr + g, 0, TAU);
-  const bh = w * 0.20 + 2 * g;
-  const bx = x - w * 0.47 - g, by = y + w * 0.06 - g;
-  if (c.roundRect) c.roundRect(bx, by, w * 0.94 + 2 * g, bh, bh / 2);
-  else c.rect(bx, by, w * 0.94 + 2 * g, bh);
+/* One continuous outline gives the cloud a large rounded crown and a flat
+   base, without seams where the lobes meet. */
+function mgCloudPath(c, x, y, w) {
+  c.moveTo(x - w * 0.36, y + w * 0.22);
+  c.bezierCurveTo(x - w * 0.56, y + w * 0.22, x - w * 0.56, y - w * 0.08, x - w * 0.36, y - w * 0.08);
+  c.bezierCurveTo(x - w * 0.40, y - w * 0.43, x + w * 0.07, y - w * 0.48, x + w * 0.13, y - w * 0.16);
+  c.bezierCurveTo(x + w * 0.24, y - w * 0.26, x + w * 0.39, y - w * 0.15, x + w * 0.38, y - w * 0.02);
+  c.bezierCurveTo(x + w * 0.57, y - w * 0.03, x + w * 0.58, y + w * 0.22, x + w * 0.40, y + w * 0.22);
+  c.closePath();
 }
 
-/* Filled with a shallow top-to-bottom gradient. This is the one piece of
-   shading in the symbol that is not decoration: a flat grey blob at 30 px
-   reads as a hole punched in the chart, where a cloud lit from above reads as
-   an object even when it is the size of a full stop.
-
-   Shallow is the operative word. A first attempt ramped 34% toward white and
-   13% toward black with a stop in the middle, and the clouds came out looking
-   like polished metal — the eye reads a strong vertical ramp on a small solid
-   shape as a specular highlight, not as diffuse light. Sixteen and seven per
-   cent, with nothing in between, is enough to say "lit from above" and not
-   enough to say "chrome". */
 function mgCloud(c, x, y, w, fill, edge) {
-  const base = mgHex(fill) || [176, 190, 200];
   c.save();
-  if (edge) {
-    mgCloudPath(c, x, y, w, Math.max(0.8, w * 0.030));
-    c.fillStyle = edge;
-    c.fill();
-  }
-  // The colour passed in is the SHADOW tone, at the base. The top is lifted
-  // most of the way to white, which is what makes these read as cloud lit from
-  // above rather than as grey shapes: a cloud is a white object in shadow, and
-  // drawing it as a uniform grey is why the first two attempts looked dead.
-  const g = c.createLinearGradient(0, y - w * MG_CLOUD_TOP, 0, y + w * MG_CLOUD_BOT);
-  g.addColorStop(0, mgRgba(mgMix(base, [255, 255, 255], 0.60), 1));
-  g.addColorStop(1, mgRgba(base, 1));
+  c.beginPath();
   mgCloudPath(c, x, y, w);
-  c.fillStyle = g;
+  c.fillStyle = fill;
   c.fill();
+  if (edge) {
+    c.strokeStyle = edge;
+    c.lineWidth = Math.max(0.8, w * 0.028);
+    c.lineJoin = 'round';
+    c.stroke();
+  }
   c.restore();
 }
 
@@ -6563,10 +6463,10 @@ function mgSymbol(c, x, y, size, sky, wet, day, snow, pal) {
 
   if (sky === 0) {
     // Stars before the moon, so the moon is never drawn over by one.
-    if (!day && !wet) mgStars(c, x, yTop, size, mgRgba(mgHex(pal.moon) || [200, 214, 228], 0.72), 5);
+    if (!day && !wet) mgStars(c, x, yTop, size, pal.stars, 5);
     orb(c, x, yTop, r * 1.20, lit, pal.edge);
   } else if (sky === 1) {
-    if (!day && !wet) mgStars(c, x, yTop, size, mgRgba(mgHex(pal.moon) || [200, 214, 228], 0.58), 3);
+    if (!day && !wet) mgStars(c, x, yTop, size, pal.stars, 3);
     orb(c, x - size * 0.11, yTop - size * 0.08, r, lit, pal.edge);
     mgCloud(c, x + size * 0.15, yTop + size * 0.13, cw * 0.64, body, pal.edge);
   } else if (sky === 2) {
@@ -7042,14 +6942,12 @@ function mgLayout(w, h, opts) {
   const padT = 6;
   const padB = narrow ? 19 : 23;
   const dayH = narrow ? 17 : 20;
-  const symH = narrow ? 25 : 33;
-  const cloudH = narrow ? 12 : 15;
+  const symH = narrow ? 35 : 45;
   const gap = narrow ? 20 : 25;
 
   const dayY = padT;
   const symY = dayY + dayH;
-  const cloudY = symY + symH + 1;
-  const top = cloudY + cloudH + (narrow ? 13 : 15);
+  const top = symY + symH + (narrow ? 13 : 15);
   const bot = h - padB;
   const avail = Math.max(120, bot - top - gap * 2);
 
@@ -7071,7 +6969,7 @@ function mgLayout(w, h, opts) {
   return {
     narrow, compact, padL, padR, padT, padB, gap,
     x0: padL, x1: w - padR, w, h,
-    dayY, dayH, symY, symH, cloudY, cloudH,
+    dayY, dayH, symY, symH,
     rows: {
       temp: { y: top, h: tempH },
       prec: { y: top + tempH + gap, h: precH },
@@ -7209,7 +7107,8 @@ function drawMgGraphs() {
      is the rarer and less recoverable label: a day whose name is suppressed is
      still obviously the day between the two named either side of it, whereas
      "ICON-EU" half-covered by "Wed 18 Nov" tells you neither thing. */
-  const joins = mgJoins(d);
+  // Keep the extended-range IFS handover; omit the ICON-EU chart marker.
+  const joins = mgJoins(d).filter((j) => j.short !== 'ICON-EU');
   c.font = mgF('600 9.5px');
   const chips = joins.map((j) => {
     const x = X(d.steps[j.from]);
@@ -7230,9 +7129,6 @@ function drawMgGraphs() {
 
   /* -------------------------------------------------------- the symbols -- */
   mgSymbolRow(c, d, P, L, pal, X);
-
-  /* ----------------------------------------------------- the cloud strip -- */
-  mgCloudStrip(c, d, P, L, pal, X, ink);
 
   /* ----------------------------------------------------------- the panels -- */
   mgTempPanel(c, d, P, L, pal, ink, X, Xi);
@@ -7360,7 +7256,7 @@ function mgDayBand(c, d, P, L, pal, X, chips) {
    or leave the other end bare. */
 function mgSymbolRow(c, d, P, L, pal, X) {
   const n = d.steps.length;
-  const size = Math.min(L.symH * 0.92, L.narrow ? 24 : 30);
+  const size = Math.min(L.symH * 0.92, L.narrow ? 32 : 40);
   const minGap = size * 1.08;
   const cy = L.symY + L.symH / 2;
   let lastX = -1e9;
@@ -7373,51 +7269,6 @@ function mgSymbolRow(c, d, P, L, pal, X) {
     mgSymbol(c, x, cy, size, sky, wet, P.day[i], d.temp[i] <= 1.0, pal);
     lastX = x;
   }
-}
-
-/* ----------------------------------------------------------- cloud strip --
-
-   Total cloud as a grey band, one strip above the panels.
-
-   A strip rather than meteoblue's shaded altitude cross-section, because this
-   payload carries a single total-cloud fraction per step and not a profile.
-   Drawn as what it is: a band whose darkness is the fraction of sky covered,
-   with no vertical extent implied. Faking a profile out of a scalar would be
-   the one dishonest thing on this chart. */
-function mgCloudStrip(c, d, P, L, pal, X, ink) {
-  const y = L.cloudY, h = L.cloudH;
-  /* One gradient across the strip rather than a rectangle per sample.
-
-     The ribbon is quarter-hourly, which over fifteen days is 1440 samples in
-     about 1200 px — sub-pixel rectangles, and the rounding between them beat
-     against the pixel grid into a vertical moiré that looked like data. A
-     gradient hands the resampling to the rasteriser, which has the subpixel
-     coverage to do it properly. Capped at 320 stops because past that they are
-     finer than the strip can show and only cost parse time. */
-  const R = P.ribbon;
-  const g = c.createLinearGradient(L.x0, 0, L.x1, 0);
-  const stride = Math.max(1, Math.ceil(R.length / 320));
-  const span = (R[R.length - 1].h - R[0].h) || 1;
-  const col = (f) => (pal.dark
-    ? `rgba(196,212,228,${(0.05 + f * 0.58).toFixed(3)})`
-    : `rgba(88,106,124,${(0.05 + f * 0.64).toFixed(3)})`);
-  for (let k = 0; k < R.length; k += stride) {
-    const t = clamp((R[k].h - R[0].h) / span, 0, 1);
-    // Floor the alpha a little above zero so a clear sky still reads as "this
-    // strip is the cloud strip" rather than as a gap in the chart.
-    g.addColorStop(t, col(clamp(R[k].cloud / 100, 0, 1)));
-  }
-  g.addColorStop(1, col(clamp(R[R.length - 1].cloud / 100, 0, 1)));
-  c.fillStyle = g;
-  c.fillRect(L.x0, y, L.x1 - L.x0, h);
-  c.strokeStyle = ink(0.14);
-  c.lineWidth = 1;
-  c.strokeRect(L.x0 + 0.5, y + 0.5, L.x1 - L.x0 - 1, h - 1);
-  c.font = mgF('500 9.5px');
-  c.textAlign = 'right';
-  c.textBaseline = 'middle';
-  c.fillStyle = ink(0.50);
-  if (!L.narrow) c.fillText('Cloud', L.x0 - 6, y + h / 2);
 }
 
 /* ------------------------------------------------------------ temperature --
