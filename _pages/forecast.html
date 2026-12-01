@@ -5964,6 +5964,7 @@ function mgClip(full, range) {
    that renders reads MG.data and needs to know nothing about the split. */
 function mgApplyRange() {
   MG.data = mgClip(MG.full, state.mgRange || 'short');
+  mgScheduleMidnight();
 }
 
 function ensureMgram(key) {
@@ -6588,32 +6589,82 @@ function mgCadence(d) {
     .join(', ');
 }
 
+/* Calendar boundaries belong to the selected place, not the browser's zone.
+   Resolve each midnight separately so DST days keep their real 23/25 hours. */
+const MG_CALENDAR_FORMATS = new Map();
+function mgLocalDay(time, zone) {
+  let fmt = MG_CALENDAR_FORMATS.get(zone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric',
+      month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+      second: '2-digit', hourCycle: 'h23' });
+    MG_CALENDAR_FORMATS.set(zone, fmt);
+  }
+  const parts = (ms) => Object.fromEntries(fmt.formatToParts(new Date(ms))
+    .filter((p) => p.type !== 'literal').map((p) => [p.type, p.value]));
+  const day = parts(time);
+  const midnight = (offset) => {
+    const wall = Date.UTC(+day.year, +day.month - 1, +day.day + offset);
+    let utc = wall;
+    for (let k = 0; k < 4; k++) {
+      const p = parts(utc);
+      const local = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+      const next = utc + wall - local;
+      if (next === utc) break;
+      utc = next;
+    }
+    return utc;
+  };
+  return { key: `${day.year}-${day.month}-${day.day}`, start: midnight(0), end: midnight(1) };
+}
+
+function mgScheduleMidnight() {
+  clearTimeout(MG.midnightTimer);
+  if (!MG.data) return;
+  const day = mgLocalDay(Date.now(), MG.data.tz);
+  MG.calendarKey = day.key;
+  MG.midnightTimer = setTimeout(mgRefreshDay, Math.max(100, day.end - Date.now() + 50));
+}
+function mgRefreshDay() {
+  if (!MG.data) return;
+  if (mgLocalDay(Date.now(), MG.data.tz).key !== MG.calendarKey) {
+    MG.prepFor = null;
+    MG.hover = null;
+    MG.hoverY = null;
+    $('mg-tip').style.opacity = '0';
+    if (state.view === 'mgram') showView('mgram');
+  }
+  mgScheduleMidnight();
+}
+addEventListener('focus', mgRefreshDay);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) mgRefreshDay(); });
+
 function mgPrepare(d) {
-  if (MG.prepFor === d) return MG.prep;
+  const today = mgLocalDay(Date.now(), d.tz);
+  if (MG.prepFor === d && MG.prep.todayKey === today.key) return MG.prep;
   const init = new Date(d.init);
   const n = d.steps.length;
   const at = (h) => new Date(init.getTime() + h * 3600e3);
-  const h0 = d.steps[0], h1 = d.steps[n - 1];
+  const last = mgLocalDay(at(d.steps[n - 1]).getTime(), d.tz);
+  const h0 = (today.start - init.getTime()) / 3600e3;
+  // The last sample can fall a few hours into a new day. Stop at that day's
+  // midnight instead of drawing it as a sliver. Keep today's frame if stale.
+  const h1 = (Math.max(today.end, last.start) - init.getTime()) / 3600e3;
+  const visible = d.steps.map((h, i) => h >= h0 && h < h1 ? i : -1).filter((i) => i >= 0);
   const SPAN = d.span || d.steps.map(() => 1);
   const rate = d.precip.map((v, i) => v / (SPAN[i] || 1));
 
   const fmtKey = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit', month: '2-digit', year: 'numeric', timeZone: d.tz });
   const fmtWd = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: d.tz });
+  const fmtWdFull = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: d.tz });
   const fmtDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: d.tz });
   const fmtHM = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit', minute: '2-digit', hour12: false, timeZone: d.tz });
 
-  /* Local midnights found by walking the span and watching the local date turn
-     over, not by looking for a step whose local hour is zero. Malta's midnight
-     is 22:00 UTC and the ICON-EU tail is three-hourly from 00 UTC, so no tail
-     step ever lands on it — the naive test silently stops finding days at the
-     model join. */
   const bounds = [h0];
-  let prev = fmtKey.format(at(h0));
-  for (let h = h0 + 0.5; h <= h1 + 1e-9; h += 0.5) {
-    const k = fmtKey.format(at(h));
-    if (k !== prev) { bounds.push(h); prev = k; }
+  for (let ms = today.end; ms < init.getTime() + h1 * 3600e3; ms = mgLocalDay(ms, d.tz).end) {
+    bounds.push((ms - init.getTime()) / 3600e3);
   }
   bounds.push(h1);
 
@@ -6628,8 +6679,7 @@ function mgPrepare(d) {
     const key = fmtKey.format(mid);
     // The local midnight this day actually starts at, even when the forecast
     // begins after it — sunrise still happened, and the header still says so.
-    const trueStart = (b === 0) ? to - 24 : from;
-    const trueEnd = (b === bounds.length - 2 && to - from < 23.5) ? from + 24 : to;
+    const trueStart = from, trueEnd = to;
 
     let tMax = -Infinity, tMin = Infinity, mm = 0, gust = 0, iHi = -1, iLo = -1;
     let wPeak = 0, vx = 0, vy = 0, tailN = 0;
@@ -6644,13 +6694,12 @@ function mgPrepare(d) {
     let count = 0;
     for (let i = 0; i < n; i++) {
       const s = d.steps[i];
-      if (s < from - 1e-9 || s > to + 1e-9) continue;
-      // A bucket at the boundary belongs to the day it accumulated in.
-      if (s <= from + 1e-9 && b > 0) continue;
+      // Weather values at midnight belong to the new local day.
+      if (s < from - 1e-9 || s >= to - 1e-9) continue;
       count++;
       if (d.temp[i] > tMax) { tMax = d.temp[i]; iHi = i; }
       if (d.temp[i] < tMin) { tMin = d.temp[i]; iLo = i; }
-      mm += d.precip[i];
+
       gust = Math.max(gust, d.gust[i]);
       wPeak = Math.max(wPeak, d.wind[i]);
       vx += d.wind[i] * Math.sin(d.dir[i] * Math.PI / 180);
@@ -6662,6 +6711,13 @@ function mgPrepare(d) {
       const H = halves[up ? 0 : 1];
       H.cSum += d.cloud[i]; H.cN++; H.tSum += d.temp[i]; H.tN++;
       H.wet = Math.max(H.wet, mgWetClass(rate[i]));
+    }
+
+    // Rain buckets can cross midnight; apportion their totals by overlap.
+    for (let i = 0; i < n; i++) {
+      const end = d.steps[i], span = SPAN[i] || 1;
+      const overlap = Math.max(0, Math.min(end, to) - Math.max(end - span, from));
+      mm += d.precip[i] * overlap / span;
     }
 
     // Sunrise and sunset for the whole local day, at ten-minute resolution.
@@ -6680,7 +6736,7 @@ function mgPrepare(d) {
 
     days.push({
       key, from, to, count,
-      wd: fmtWd.format(mid), date: fmtDate.format(mid),
+      wd: fmtWd.format(mid), wdFull: fmtWdFull.format(mid), date: fmtDate.format(mid),
       // A couple of missing hours at the start of the run is not worth saying;
       // half a day is.
       partial: (to - from) < 20,
@@ -6743,7 +6799,7 @@ function mgPrepare(d) {
   const dayFlag = d.steps.map((s) => mgSunElev(at(s), d.lat, d.lon) > 0);
 
   MG.prepFor = d;
-  MG.prep = { days, dayOf, ribbon, runs, dayRuns, day: dayFlag, at, rate, SPAN,
+  MG.prep = { h0, h1, visible, todayKey: today.key, days, dayOf, ribbon, runs, dayRuns, day: dayFlag, at, rate, SPAN,
               init, fmtHM };
   return MG.prep;
 }
@@ -6768,15 +6824,16 @@ const MG_SUMMARY_H = 120;
 function mgDescribe(d) {
   if (!d || !d.steps) return '';
   const P = mgPrepare(d);
-  const nAll = d.steps.length;
-  const n = Math.max(2, d.steps.filter((h) => h <= MG_SUMMARY_H).length);
-  const beyond = d.steps[nAll - 1] > MG_SUMMARY_H ? d.steps[nAll - 1] : 0;
-  const temps = d.temp.slice(0, n);
+  if (!P.visible.length) return 'No forecast data available for today.';
+  const limit = P.h0 + MG_SUMMARY_H;
+  const indices = P.visible.filter((i) => d.steps[i] < limit);
+  const beyond = P.h1 > limit ? P.h1 : 0;
+  const temps = indices.map((i) => d.temp[i]);
   const tHi = Math.max(...temps), tLo = Math.min(...temps);
-  const cloudMean = d.cloud.slice(0, n).reduce((a, b) => a + b, 0) / n;
-  const mm = d.precip.slice(0, n).reduce((a, b) => a + b, 0);
-  const gust = Math.max(...d.gust.slice(0, n));
-  const meanW = Math.max(...d.wind.slice(0, n));
+  const cloudMean = indices.reduce((sum, i) => sum + d.cloud[i], 0) / indices.length;
+  const mm = P.days.filter((day) => day.from < limit).reduce((sum, day) => sum + day.mm, 0);
+  const gust = Math.max(...indices.map((i) => d.gust[i]));
+  const meanW = Math.max(...indices.map((i) => d.wind[i]));
 
   const summer = tHi >= 30;
   let sky;
@@ -6789,7 +6846,7 @@ function mgDescribe(d) {
   // Warmest day, named the way the header names it. Both loops are bounded by
   // the same five days as the numbers above, so the sentence cannot name a
   // wettest day that lies out in the part it is not describing.
-  const days = P.days.filter((day) => day.from < MG_SUMMARY_H);
+  const days = P.days.filter((day) => day.from < limit);
   let warm = null;
   for (const day of days) {
     if (day.tMax === null || day.count < 5) continue;
@@ -6804,7 +6861,7 @@ function mgDescribe(d) {
   // Vector-mean direction, so a wind that boxes the compass does not report as
   // the arithmetic mean of 350° and 10°.
   let sx = 0, sy = 0;
-  for (let i = 0; i < n; i++) {
+  for (const i of indices) {
     const w = d.wind[i], a = d.dir[i] * Math.PI / 180;
     sx += w * Math.sin(a); sy += w * Math.cos(a);
   }
@@ -6964,7 +7021,7 @@ function drawMgGraphs() {
 
   const n = d.steps.length;
   const SPAN = P.SPAN, rate = P.rate;
-  const dry = Math.max(...rate) < 0.05;
+  const dry = Math.max(0, ...P.visible.map((i) => rate[i])) < 0.05;
 
   const hasProfile = !!(d.profile && d.profile.cloud && d.profile.cloud.length);
   const L = mgLayout(cssW, cssH, { dry, profile: hasProfile });
@@ -6978,7 +7035,7 @@ function drawMgGraphs() {
   /* The x axis is hours, not array index. Past the model join the steps are
      three and then six hours apart, and indexing would draw the last nine days
      at the same width as the first three. */
-  const h0 = d.steps[0], h1 = d.steps[n - 1];
+  const { h0, h1 } = P;
   const hSpan = (h1 - h0) || 1;
   const X = (h) => L.x0 + (h - h0) / hSpan * (L.x1 - L.x0);
   const Xi = (i) => X(d.steps[i]);
@@ -7016,7 +7073,7 @@ function drawMgGraphs() {
      still obviously the day between the two named either side of it, whereas
      "ICON-EU" half-covered by "Wed 18 Nov" tells you neither thing. */
   // Keep the extended-range IFS handover; omit the ICON-EU chart marker.
-  const joins = mgJoins(d).filter((j) => j.short !== 'ICON-EU');
+  const joins = mgJoins(d).filter((j) => j.short !== 'ICON-EU' && d.steps[j.from] >= h0 && d.steps[j.from] < h1);
   c.font = mgF('600 9.5px');
   const chips = joins.map((j) => {
     const x = X(d.steps[j.from]);
@@ -7090,7 +7147,7 @@ function drawMgGraphs() {
   }
 
   /* ----------------------------------------------------------- crosshair -- */
-  if (MG.hover !== null && MG.hover >= 0 && MG.hover < n) {
+  if (MG.hover !== null && P.visible.includes(MG.hover)) {
     const x = Math.round(Xi(MG.hover)) + 0.5;
     c.strokeStyle = ink(0.40);
     c.lineWidth = 1;
@@ -7109,7 +7166,7 @@ function drawMgGraphs() {
    curve. */
 function mgDayBand(c, d, P, L, pal, X, chips) {
   const ink = pal.ink;
-  const h0 = d.steps[0], h1 = d.steps[d.steps.length - 1];
+  const { h0, h1 } = mgPrepare(d);
   const taken = chips || [];
   let k = 0;
   for (const day of P.days) {
@@ -7125,7 +7182,7 @@ function mgDayBand(c, d, P, L, pal, X, chips) {
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
     const cx = xa + w / 2;
-    const label = day.name || `${day.wd} ${day.date}`;
+    const label = day.name || `${day.wdFull} ${day.date}`;
     // Below about 46 px there is no honest way to write a date, so the cell
     // keeps the weekday and drops the rest rather than overprinting a
     // neighbour. Below 22 px it says nothing at all and lets the wash and the
@@ -7190,7 +7247,8 @@ function mgSymbolRow(c, d, P, L, pal, X) {
 function mgTempPanel(c, d, P, L, pal, ink, X, Xi) {
   const R = L.rows.temp;
   const n = d.steps.length;
-  const [lo, hi] = mgBounds(d.temp.concat(d.dew), 1.2, 2);
+  const values = P.visible.flatMap((i) => [d.temp[i], d.dew[i]]);
+  const [lo, hi] = mgBounds(values.length ? values : [0, 20], 1.2, 2);
   const Y = (t) => R.y + R.h - (t - lo) / (hi - lo) * R.h;
 
   // Gridlines at a step that gives four or five of them, whatever the span.
@@ -7286,8 +7344,8 @@ function mgTempPanel(c, d, P, L, pal, ink, X, Xi) {
       if (x < L.x0 + 9 || x > L.x1 - 9) continue;
       const txt = Math.round(d.temp[idx]) + '°';
       const halfW = c.measureText(txt).width / 2 + 3;
-      const left = X(Math.max(d.steps[0], day.from)) + halfW + 2;
-      const right = X(Math.min(d.steps[n - 1], day.to)) - halfW - 2;
+      const left = X(Math.max(P.h0, day.from)) + halfW + 2;
+      const right = X(Math.min(P.h1, day.to)) - halfW - 2;
       if (left <= right) x = clamp(x, left, right);
       if (x - halfW < L.x0 || x + halfW > L.x1) continue;
       let y = clamp(Y(d.temp[idx]) + dy, R.y + labelH, R.y + R.h - 3);
@@ -7382,7 +7440,7 @@ function mgProfileImage(d, L, pal) {
   const R = L.rows.prec;
   const w = Math.max(1, Math.round(L.x1 - L.x0));
   const h = Math.max(1, Math.round(R.h));
-  const h0 = d.steps[0], h1 = d.steps[d.steps.length - 1];
+  const { h0, h1 } = mgPrepare(d);
   const tag = `${w}x${h}|${pal.dark}|${h0}-${h1}`;
 
   const hit = MG_PROF_CACHE.get(prof);
@@ -7513,8 +7571,8 @@ function mgProfileEnd(c, d, L, pal, ink, X) {
   const prof = d.profile;
   if (!prof) return;
   const last = prof.hours[prof.hours.length - 1];
-  const h1 = d.steps[d.steps.length - 1];
-  if (last >= h1 - 1e-6) return;
+  const { h0, h1 } = mgPrepare(d);
+  if (last <= h0 || last >= h1 - 1e-6) return;
   const R = L.rows.prec;
   const x = Math.round(X(last)) + 0.5;
   c.save();
@@ -7589,8 +7647,10 @@ function mgPrecPanel(c, d, P, L, pal, ink, X, Xi, dry) {
     const sp = SPAN[i] || 1;
     // The bucket covers the `sp` hours ending at this step, which is where the
     // model accumulated it — not the hours after it.
-    const xa = X(Math.max(d.steps[0], d.steps[i] - sp));
-    const xb = X(d.steps[i]);
+    const from = Math.max(P.h0, d.steps[i] - sp);
+    const to = Math.min(P.h1, d.steps[i]);
+    if (to <= from) continue;
+    const xa = X(from), xb = X(to);
     const w = Math.max(1.4, xb - xa - 0.8);
     const hgt = Math.max(1.2, mgRainF(rate[i]) * R.h);
     c.fillStyle = mgRgba(mgRainRGB(rate[i]), 0.92);
@@ -7621,7 +7681,7 @@ function mgWindPanel(c, d, P, L, pal, ink, X, Xi) {
   const arrowH = L.narrow ? 13 : 16;
   const py = R.y + arrowH, ph = R.h - arrowH;
 
-  const top = Math.max(...d.gust) * 1.08;
+  const top = Math.max(1, ...P.visible.map((i) => d.gust[i])) * 1.08;
   const Y = (ms) => py + ph - clamp(ms / (top || 1), 0, 1) * ph;
 
   /* The gradient. Stops at every Beaufort boundary inside the panel plus the
@@ -7778,7 +7838,7 @@ function mgAxisTitle(c, L, ink, R, text, right = false) {
    interval that is either unreadably dense at one end or useless at the other.*/
 function mgHourAxis(c, d, P, L, pal, ink, X) {
   const n = d.steps.length;
-  const h0 = d.steps[0], h1 = d.steps[n - 1];
+  const { h0, h1 } = P;
   const pxPerH = (L.x1 - L.x0) / ((h1 - h0) || 1);
   const want = (L.narrow ? 22 : 48) / pxPerH;
   const everyH = [1, 2, 3, 6, 12, 24, 48].find((s) => s >= want) || 48;
@@ -7943,7 +8003,7 @@ function renderMgTable() {
   // reflow columns into additional tables instead of sampling away hours.
   const capacity = Math.max(1, Math.floor((width - labelWidth - 2) / 40));
   const groups = [];
-  for (let i = 0; i < n; i++) {
+  for (const i of P.visible) {
     const key = P.dayOf[i];
     if (groups.length && groups[groups.length - 1].key === key) groups[groups.length - 1].n++;
     else groups.push({ key, n: 1, at: i });
@@ -7990,7 +8050,7 @@ function renderMgTable() {
       html += '</tbody></table></div>';
     }
   }
-  host.innerHTML = html;
+  host.innerHTML = html || '<p>No forecast data available for today.</p>';
   let key = '<span class="cap">Beaufort</span>';
   for (let b = 0; b <= 11; b++) {
     const ms = b === 0 ? 0 : (MG_BFT[b - 1] + MG_BFT[b]) / 2;
@@ -8075,10 +8135,11 @@ function mgPick(e) {
      pointer is converted to a forecast hour and the nearest step to it is
      picked. Scaling the fraction by n - 1 lands on the wrong point anywhere
      past the model join. */
-  const hSpan = (steps[n - 1] - steps[0]) || 1;
-  const hour = steps[0] + clamp(f, 0, 1) * hSpan;
-  let best = 0;
-  for (let i = 1; i < n; i++) {
+  const P = mgPrepare(MG.data);
+  if (!P.visible.length) return;
+  const hour = P.h0 + clamp(f, 0, 1) * (P.h1 - P.h0);
+  let best = P.visible[0];
+  for (const i of P.visible) {
     if (Math.abs(steps[i] - hour) < Math.abs(steps[best] - hour)) best = i;
   }
   MG.hover = best;
@@ -9256,6 +9317,7 @@ function showView(name) {
     buildMgPlaceButtons();
     buildMgRangeButtons();
     buildMgViewButtons();
+    mgScheduleMidnight();
     $('mg-place').textContent = d ? d.place.replace(/Zürich/g, 'Zurich') : 'Point forecast';
     if (d) {
       const init = new Date(d.init);
