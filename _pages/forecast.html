@@ -7147,12 +7147,24 @@ function mgSymbolRow(c, d, P, L, pal, X) {
   const size = Math.min(L.symH, L.narrow ? 38 : 48);
   const minGap = size * 1.08;
   const cy = L.symY + L.symH / 2;
-  // The original artwork uses white mist/cirrus strokes: keep its navy
-  // backdrop in both themes so those details remain visible, unmodified.
+  // Follow the sun at the forecast location, including twilight. Keep the
+  // daytime blue saturated enough to show the original white mist strokes.
+  const left = L.x0 - size * 0.55, right = L.x1 + size * 0.55;
+  const sky = c.createLinearGradient(left, 0, right, 0);
+  const stops = Math.max(2, Math.ceil((P.h1 - P.h0) * 2));
+  const nightRGB = [13, 48, 74], dayRGB = [74, 151, 203];
+  for (let k = 0; k <= stops; k++) {
+    const f = k / stops, x = left + (right - left) * f;
+    const hour = P.h0 + clamp((x - L.x0) / (L.x1 - L.x0), 0, 1) * (P.h1 - P.h0);
+    const elev = mgSunElev(P.at(hour), d.lat, d.lon);
+    const t = clamp((elev + 6) / 12, 0, 1);
+    const daylight = t * t * (3 - 2 * t);
+    const rgb = nightRGB.map((v, j) => Math.round(v + (dayRGB[j] - v) * daylight));
+    sky.addColorStop(f, `rgb(${rgb.join(',')})`);
+  }
   c.save();
-  c.fillStyle = '#0d304a';
-  mgRoundRect(c, L.x0 - size * 0.55, L.symY,
-    L.x1 - L.x0 + size * 1.1, L.symH, 4);
+  c.fillStyle = sky;
+  mgRoundRect(c, left, L.symY, right - left, L.symH, 4);
   c.fill();
   c.restore();
   let lastX = -1e9;
