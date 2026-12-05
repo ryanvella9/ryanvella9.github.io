@@ -1,0 +1,32 @@
+{% comment %}
+  The one site header, shared by the theme pages (via masthead.html) and the
+  standalone layout:null pages (sensors, forecast, radar). Self-contained:
+  every class is rv-sb-prefixed and the styles travel with the markup, so it
+  looks the same whatever stylesheet the host page brings. Links come from
+  _data/navigation.yml; the current page's link is marked aria-current.
+{% endcomment %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+.rv-sitebar{position:relative;z-index:30;background:#fff;border-bottom:1px solid #e2e8f0;padding:0;margin:0;
+  font-family:Inter,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.rv-sb-inner{max-width:1200px;margin:0 auto;padding:16px 24px;display:flex;flex-wrap:wrap;
+  gap:10px 24px;align-items:center;justify-content:space-between;box-sizing:border-box}
+.rv-sitebar a{text-decoration:none !important;border:0 !important;box-shadow:none !important;background:none !important;padding:0 !important;margin:0 !important}
+.rv-sb-brand{font-weight:700 !important;font-size:17px !important;font-family:inherit !important;line-height:1.4;color:#0f172a !important;letter-spacing:-.005em}
+.rv-sb-nav{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;padding:0;font-size:15px;line-height:1.4}
+.rv-sb-nav a{color:#64748b !important;font-weight:400 !important;font-size:15px !important;font-family:inherit !important;line-height:1.4 !important}
+.rv-sb-nav a:hover{color:#0f172a !important}
+.rv-sb-nav a[aria-current="page"]{color:#0f172a !important;font-weight:600 !important}
+@media (max-width:760px){ .rv-sb-inner{padding:14px 16px} .rv-sb-nav{gap:6px 16px} }
+</style>
+<header class="rv-sitebar">
+  <div class="rv-sb-inner">
+    <a class="rv-sb-brand" href="/">{{ site.title }}</a>
+    <nav class="rv-sb-nav" aria-label="Site">
+      {% for link in site.data.navigation.main %}<a href="{{ link.url }}"{% if page.url == link.url %} aria-current="page"{% endif %}>{{ link.title }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+</header>

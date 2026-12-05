@@ -21,15 +21,11 @@ main:
   - title: "Photography"
     url: /photography/
 
-  - title: "Projects"
-    url: /projects/
-    children:
-      - title: "Malta Live Sensors"
-        url: /environmental-monitoring/
-      - title: "Weather"
-        url: /forecast/
-      - title: "Malta Radar"
-        url: /radar/
+  - title: "Live sensors"
+    url: /environmental-monitoring/
+
+  - title: "Weather"
+    url: /forecast/
 
   # CV is now a download button at the bottom of the About page. The /cv/ page
   # itself still builds, so old links to it (and to /resume) keep working:

@@ -177,7 +177,7 @@ title: "Malta Radar"
     background: #101820;
   }
   #map {
-    height: clamp(430px, calc(100vh - 283px), 735px);
+    height: clamp(430px, calc(100vh - 340px), 735px);
     min-height: 430px;
     width: 100%;
     background: #111c28;
@@ -387,7 +387,7 @@ title: "Malta Radar"
     .tool-button .tool-word { display: none; }
     .opacity-control { padding-inline: 7px; }
     .opacity-control span { display: none; }
-    #map { height: clamp(385px, calc(100vh - 245px), 620px); min-height: 385px; }
+    #map { height: clamp(385px, calc(100vh - 300px), 620px); min-height: 385px; }
     .map-caption { top: 10px; left: 10px; }
     .timeline { grid-template-columns: auto minmax(0, 1fr); gap: 9px; padding: 10px 11px 12px; }
     .latest-button { grid-column: 2; justify-self: end; margin-top: -4px; }
@@ -411,6 +411,7 @@ title: "Malta Radar"
 </style>
 </head>
 <body>
+{% include sitebar.html %}
 <main class="app">
   <header class="topbar">
     <div class="brand">
@@ -426,11 +427,6 @@ title: "Malta Radar"
       </div>
     </div>
     <div class="top-spacer"></div>
-    <nav class="site-links" aria-label="Related pages">
-      <a href="/forecast/">Weather</a>
-      <a href="/environmental-monitoring/">Live sensors</a>
-      <a href="/">Ryan Vella</a>
-    </nav>
     <button class="icon-button" id="refresh" type="button" aria-label="Refresh radar data" title="Refresh radar data">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-14.7-3L3 11"/><path d="M3 4v7h7"/><path d="M4 13a8.1 8.1 0 0 0 14.7 3L21 13"/><path d="M17 20h4v-7"/></svg>
     </button>
