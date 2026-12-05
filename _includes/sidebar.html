@@ -1,4 +1,6 @@
 {% include base_path %}
+{% comment %} The profile card lives on the landing page only. {% endcomment %}
+{% if page.url == "/" %}
 
 {% if page.author_profile or layout.author_profile or page.sidebar %}
   <div class="sidebar sticky">
@@ -22,4 +24,5 @@
     {% endif %}
   {% endif %}
   </div>
+{% endif %}
 {% endif %}

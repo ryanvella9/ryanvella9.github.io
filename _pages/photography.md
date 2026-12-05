@@ -1,6 +1,7 @@
 ---
 layout: archive
 title: "Photography"
+eyebrow: "Through the lens"
 permalink: /photography/
 author_profile: true
 ---

@@ -1,6 +1,7 @@
 ---
 layout: archive
 title: "Publications"
+eyebrow: "Research output"
 permalink: /publications/
 author_profile: true
 ---

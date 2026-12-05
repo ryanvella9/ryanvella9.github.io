@@ -469,3 +469,27 @@
   font-size: $type-size-6;
   text-transform: uppercase;
 }
+
+/* Every page but the landing page drops the profile sidebar. The column
+   then lines up with the site bar: same 1200px measure, same gutters. */
+#main.no-sidebar {
+  max-width: 1200px;
+  margin-top: 0;
+  padding-left: 24px;
+  padding-right: 24px;
+
+  .archive,
+  .page {
+    float: none;
+    width: auto;
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  @media (max-width: 760px) {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
