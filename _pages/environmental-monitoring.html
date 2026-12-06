@@ -10,9 +10,9 @@ title: "Malta Live Sensors"
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Malta Live Sensors · Ryan Vella</title>
+<title>Atmospheric Observatory · Ryan Vella</title>
 <meta name="description" content="Live weather, air quality, cloud cover and night-sky brightness from a small research station in Malta, updated every 10 minutes.">
-<meta property="og:title" content="Malta Live Sensors">
+<meta property="og:title" content="Atmospheric Observatory">
 <meta property="og:description" content="Live weather, air quality, cloud cover and night-sky brightness from Malta, updated every 10 minutes.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ryanvella.net/environmental-monitoring/">
@@ -100,10 +100,60 @@ h1{margin:0;font-size:clamp(34px,5vw,var(--t-2xl));line-height:1.05;letter-spaci
 .now-wrap{padding:8px 0 40px}
 .kicker{margin:0 0 14px;font-size:var(--t-sm);font-weight:600;color:var(--ink-3);
   text-transform:uppercase;letter-spacing:.06em}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));grid-auto-rows:132px;gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));grid-auto-rows:176px;gap:12px}
 #now-body,#aq-body{display:contents}
 .tile{border:1px solid var(--hairline);border-radius:var(--r);padding:16px;
-  display:flex;flex-direction:column;gap:4px;min-width:0}
+  display:flex;flex-direction:column;gap:4px;min-width:0;background:var(--surface);
+  font:inherit;color:inherit;text-align:left;position:relative}
+/* Live tiles open a detail panel. A button in all but element: the grid and
+   the display:contents hosts stay as they were. */
+.tile.live{cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.tile.live:hover{border-color:var(--hairline-2);box-shadow:0 2px 10px rgba(15,23,42,.06)}
+.tile.live:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tile.live[aria-expanded="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tile .spark{margin-top:auto;height:26px;width:100%;display:block;overflow:visible}
+.tile.live .sm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .trend{font-size:var(--t-xs);color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trend .up{color:var(--c-temp)} .trend .dn{color:var(--c-cold)}
+@keyframes val-flash{0%{background:#fef3c7}100%{background:transparent}}
+.tile .val.changed{animation:val-flash 1.6s ease-out;border-radius:6px}
+@media (prefers-reduced-motion:reduce){ .tile .val.changed{animation:none} .tile.live{transition:none} }
+
+/* live toolbar beside the "Right now" kicker */
+.now-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+.now-head .kicker{margin:0}
+.live-bar{display:flex;align-items:center;gap:10px;font-size:var(--t-xs);color:var(--ink-3)}
+.live-bar .pulse{width:8px;height:8px;border-radius:50%;background:var(--good);flex:none;
+  box-shadow:0 0 0 0 rgba(47,158,110,.5);animation:pulse 2s infinite}
+.live-bar[data-stale="1"] .pulse{background:var(--moderate);animation:none}
+.live-bar[data-stale="2"] .pulse{background:var(--poor);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,158,110,.45)}70%{box-shadow:0 0 0 7px rgba(47,158,110,0)}100%{box-shadow:0 0 0 0 rgba(47,158,110,0)}}
+@media (prefers-reduced-motion:reduce){ .live-bar .pulse{animation:none} }
+.icon-btn{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border-radius:var(--r-sm);
+  border:1px solid var(--hairline-2);background:var(--surface);color:var(--ink-2);font:inherit;font-size:var(--t-xs);cursor:pointer}
+.icon-btn:hover{background:var(--surface-2)}
+.icon-btn[disabled]{opacity:.6;cursor:progress}
+.icon-btn svg{width:14px;height:14px}
+.icon-btn.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* the detail panel a tile opens */
+.now-detail{margin-top:12px;border:1px solid var(--hairline);border-radius:var(--r);padding:18px 18px 12px}
+.now-detail[hidden]{display:none}
+.nd-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.nd-head h3{margin:0;font-size:var(--t-lg);font-weight:600}
+.nd-head .cap{margin:2px 0 0;font-size:var(--t-sm);color:var(--ink-3)}
+.nd-close{border:0;background:none;font-size:22px;line-height:1;color:var(--ink-3);cursor:pointer;padding:4px 8px;border-radius:6px}
+.nd-close:hover{background:var(--surface-2);color:var(--ink)}
+.nd-stats{display:flex;flex-wrap:wrap;gap:10px 28px;margin:14px 0 10px}
+.nd-stat .k{font-size:var(--t-xs);color:var(--ink-3)}
+.nd-stat .v{font-size:var(--t-md);font-weight:500}
+.nd-stat .v small{font-size:var(--t-xs);color:var(--ink-3);font-weight:400}
+.nd-foot{display:flex;justify-content:flex-end;font-size:var(--t-sm);margin-top:4px}
+.nd-phases{display:flex;flex-wrap:wrap;gap:14px 26px;margin:14px 0 6px}
+.nd-phase{display:flex;align-items:center;gap:10px}
+.nd-phase .compass{width:36px;height:36px}
+.nd-phase .k{font-size:var(--t-xs);color:var(--ink-3)} .nd-phase .v{font-weight:500}
 .tile .lab{font-size:var(--t-sm);color:var(--ink-3)}
 .tile .val{font-size:30px;font-weight:500;line-height:1.15;letter-spacing:-.01em}
 .tile .val .u{font-size:15px;color:var(--ink-3);font-weight:400}
@@ -229,6 +279,11 @@ footer.site a{color:var(--ink-2)}
   .card{padding:16px}
   .donut{min-width:60px}
 }
+
+/* four tiles a row: two tidy rows of four on desktop, two a row on phones */
+.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.intro .where{margin:6px 0 14px;color:var(--ink-3);font-size:var(--t-md)}
 </style>
 </head>
 <body>
@@ -239,10 +294,10 @@ footer.site a{color:var(--ink-2)}
 <main class="container">
 
   <section class="intro" aria-labelledby="title">
-    <h1 id="title">Malta Live Sensors</h1>
+    <h1 id="title">Atmospheric Observatory</h1>
+    <p class="where">35.844° N, 14.469° E · Malta</p>
     <div class="chips">
       <span class="chip freshness" id="fresh" role="status"><span class="dot"></span><span id="fresh-txt">Connecting to sensors…</span></span>
-      <span class="chip mono">35.844°N 14.469°E</span>
     </div>
     <div class="actions">
       <a class="btn btn-ghost" href="#methods">Instruments &amp; methods</a>
@@ -250,7 +305,17 @@ footer.site a{color:var(--ink-2)}
   </section>
 
   <section class="now-wrap" id="now" aria-labelledby="now-h">
-    <h2 class="kicker" id="now-h">Right now</h2>
+    <div class="now-head">
+      <h2 class="kicker" id="now-h">Right now</h2>
+      <div class="live-bar" id="live-bar" data-stale="0">
+        <span class="pulse" aria-hidden="true"></span>
+        <span id="live-txt" class="mono" aria-live="off">--</span>
+        <button class="icon-btn" id="live-refresh" type="button" title="Check for a new reading now">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>Refresh</button>
+      </div>
+    </div>
+    <p class="sr-only">Select a tile to see its last 24 hours.</p>
     <div class="tiles">
       <div id="now-body">
         <div class="tile skel o1"></div><div class="tile skel o2"></div><div class="tile skel o3"></div>
@@ -258,6 +323,7 @@ footer.site a{color:var(--ink-2)}
       </div>
       <div id="aq-body"><div class="tile skel o4"></div><div class="tile skel o5"></div></div>
     </div>
+    <div class="now-detail" id="now-detail" hidden aria-live="polite"></div>
     <p class="stat-note" id="aq-note"></p>
   </section>
 
@@ -554,7 +620,22 @@ function makePlot(host, opts){
       height: ih, fill: css("--day-shade") }), gGrid);
   }
   const labelDays = [];
-  for (let t = localMidnight(t0); t <= t1; t += 86400){
+  /* A one-day plot labels hours, not days: a lone "Sat 5" under 24 hours
+     says nothing about when anything happened. */
+  if (o.hourTicks){
+    const step = (W < 560 ? 6 : 3) * 3600;
+    for (let t = localMidnight(t0); t <= t1; t += step){
+      if (t < t0 + 600 || t > t1 - 600) continue;
+      gDay.appendChild(el("line", { x1: X(t), x2: X(t), y1: pad.t + ih, y2: pad.t + ih + 4,
+        stroke: css("--axis"), "stroke-width": 1 }));
+      const tx = el("text", { x: X(t), y: H - 8, "text-anchor": "middle",
+        fill: css("--ink-3"), "font-size": 11 });
+      tx.setAttribute("class", "ax");
+      tx.textContent = fmtTime(t);
+      gDay.appendChild(tx);
+    }
+  }
+  for (let t = localMidnight(t0); !o.hourTicks && t <= t1; t += 86400){
     const mid = t + 43200;
     if (mid < t0 || mid > t1) continue;
     labelDays.push(t);
@@ -993,7 +1074,11 @@ function paintNow(host, w, clarity, th, stale){
     ? `feels ${w.feels.toFixed(1)} °C` : null;
   const gust = isNum(w.gust) && w.gust > (isNum(w.wind) ? w.wind : 0)
     ? `gusts ${w.gust.toFixed(1)}` : null;
-  const windSm = [dir, gust, bf ? `Bft ${bf.f} ${bf.name}` : null].filter(Boolean).join(" · ");
+  /* Calm has no direction: "N · Bft 0 Calm" names a bearing the vane only
+     holds because nothing is moving it. */
+  const calm = !isNum(w.wind) || w.wind < 1;
+  const windSm = calm ? (gust ? `Calm · ${gust}` : "Calm")
+    : [dir, gust, bf ? `Bft ${bf.f} ${bf.name}` : null].filter(Boolean).join(" · ");
 
   const rainSm = wet
     ? (rate != null ? `${rate.toFixed(1)} mm/h now` : `${lastH.toFixed(1)} mm last hour`)
@@ -1001,7 +1086,7 @@ function paintNow(host, w, clarity, th, stale){
   /* Hidden outright when the gauge reports nothing, rather than showing a dash:
      a rain row is only worth a column when there is a number in it. */
   const rainStat = (todayMm != null || wet) ? `
-      <div class="tile o6">
+      <div class="tile o6" data-key="rain">
         <div class="tile-head"><div class="lab">Rain today</div>${rainSvg(todayMm, wet)}</div>
         <div class="val mono">${todayMm != null ? todayMm.toFixed(1) : "--"}<span class="u"> mm</span></div>
         <div class="sm">${rainSm}</div>
@@ -1011,7 +1096,7 @@ function paintNow(host, w, clarity, th, stale){
      dial to understand, so the column goes away instead. */
   const uvb = day ? uvBand(w.uvi) : null;
   const uvStat = uvb ? `
-      <div class="tile o7">
+      <div class="tile o7" data-key="uv">
         <div class="tile-head"><div class="lab">UV index</div>${uvSvg(w.uvi)}</div>
         <div class="val mono">${Math.round(w.uvi)}</div>
         <div class="sm"><span style="color:${uvb.colour};font-weight:600">${uvb.name}</span>${
@@ -1026,34 +1111,453 @@ function paintNow(host, w, clarity, th, stale){
   })() : null;
 
   host.innerHTML = `
-    <div class="tile o1">
+    <div class="tile o1" data-key="temp">
       <div class="tile-head"><div class="lab">Temperature</div>${ic.svg}</div>
       <div class="val mono">${isNum(w.temp) ? w.temp.toFixed(1) : "--"}<span class="u"> °C</span></div>
       <div class="sm">${ic.desc}${feels ? " · " + feels : ""}${
         stale ? " · archived" : ""}</div>
     </div>
-    <div class="tile o2">
+    <div class="tile o2" data-key="rh">
       <div class="lab">Humidity</div>
       <div class="val mono">${isNum(w.rh) ? Math.round(w.rh) : "--"}<span class="u"> %</span></div>
       <div class="sm">${dew != null ? `Dew point <span class="mono">${dew.toFixed(1)} °C</span>` : ""}</div>
     </div>
-    <div class="tile o3">
-      <div class="tile-head"><div class="lab">Wind</div>${compassSvg(w.dir_deg)}</div>
+    <div class="tile o3" data-key="wind">
+      <div class="tile-head"><div class="lab">Wind</div>${compassSvg(calm ? null : w.dir_deg)}</div>
       <div class="val mono">${isNum(w.wind) ? w.wind.toFixed(1) : "--"}<span class="u"> km/h</span></div>
       <div class="sm">${windSm || "--"}</div>
     </div>
     ${rainStat}
     ${uvStat}
-    <div class="tile o8">
+    <div class="tile o8" data-key="sun">
       <div class="tile-head"><div class="lab">Sun</div>${sunArcSvg(t)}</div>
       <div class="val mono sun-times">${sunTimesLabel(t)}</div>
       <div class="sm">Sunrise · sunset</div>
     </div>
-    <div class="tile o9">
+    <div class="tile o9" data-key="moon">
       <div class="tile-head"><div class="lab">Moon</div>${moonSvg(t)}</div>
       <div class="val mono">${Math.round(moonPhase(t).illum * 100)}<span class="u"> % lit</span></div>
       <div class="sm">${moonName(moonPhase(t).frac)}</div>
     </div>`;
+}
+
+/* =====================================================================
+   Live tiles: a day behind every reading
+   ---------------------------------------------------------------------
+   current.json carries `recent`, a rolling 25 h buffer the 10-minute job
+   keeps (see export_sensors.py, update_recent). sensors.json stops at local
+   midnight, so it only fills in whatever the buffer does not reach — a
+   sensor that has been down, or the first hours after a deploy.
+   ===================================================================== */
+const DAY_S = 86400;
+const HIST_SRC = { temp: ["weather", "temp"], rh: ["weather", "rh"], wind: ["weather", "wind"],
+  dir: ["weather", "dir"], pm25: ["air", "pm25"], pm10: ["air", "pm10"], clarity: ["sky", "clarity"] };
+
+function liveValue(key){
+  const w = CUR && CUR.weather && CUR.weather.ok ? CUR.weather : null;
+  const a = CUR && CUR.air && CUR.air.ok ? CUR.air : null;
+  const map = { temp: w && [w.time, w.temp], rh: w && [w.time, w.rh], wind: w && [w.time, w.wind],
+    gust: w && [w.time, w.gust], dir: w && [w.time, w.dir_deg], rain_today: w && [w.time, w.rain_today],
+    solar: w && [w.time, w.solar], uvi: w && [w.time, w.uvi],
+    pm25: a && [a.time, a.pm25], pm10: a && [a.time, a.pm10] };
+  const p = map[key];
+  return p && isNum(p[0]) && isNum(p[1]) ? p : null;
+}
+
+/* [t, v] over the last `span` seconds, oldest first. */
+function series(key, span = DAY_S){
+  const now = Date.now() / 1000, from = now - span;
+  const R = CUR && CUR.recent && Array.isArray(CUR.recent.t) ? CUR.recent : null;
+  const rec = R && R[key] ? zip(R.t, R[key]).filter(p => isNum(p[1]) && p[0] >= from) : [];
+  const first = rec.length ? rec[0][0] : Infinity;
+  let out = [];
+  const src = HIST_SRC[key];
+  const h = src && HIST && HIST[src[0]] && HIST[src[0]].ok ? HIST[src[0]].hourly : null;
+  if (h && h[src[1]])
+    for (let i = 0; i < h.t.length; i++)
+      if (h.t[i] >= from && h.t[i] < first - 1800 && isNum(h[src[1]][i])) out.push([h.t[i], h[src[1]][i]]);
+  if (key === "rain_today" && !h && HIST && HIST.weather && HIST.weather.ok){
+    /* No archived "today" counter, so rebuild one from the hourly totals. */
+    const hw = HIST.weather.hourly; let acc = 0, day = null;
+    for (let i = 0; i < hw.t.length; i++){
+      const d = localMidnight(hw.t[i]);
+      if (d !== day){ acc = 0; day = d; }
+      acc += isNum(hw.rain[i]) ? hw.rain[i] : 0;
+      if (hw.t[i] >= from && hw.t[i] < first - 1800) out.push([hw.t[i] + 3600, +acc.toFixed(2)]);
+    }
+  }
+  out = out.concat(rec);
+  const live = liveValue(key);
+  if (live && (!out.length || live[0] > out[out.length - 1][0])) out.push(live);
+  return out;
+}
+
+/* Dew point (Magnus), paired on the timestamps both series share. */
+const magnus = (t, rh) => { const g = Math.log(rh / 100) + 17.62 * t / (243.12 + t);
+  return 243.12 * g / (17.62 - g); };
+function dewSeries(){
+  const rh = new Map(series("rh"));
+  return series("temp").filter(([t]) => isNum(rh.get(t)) && rh.get(t) > 0)
+    .map(([t, v]) => [t, +magnus(v, rh.get(t)).toFixed(1)]);
+}
+
+/* The value nearest `t`, if a reading sits within `tol` seconds of it. */
+function valueAt(pts, t, tol = 1500){
+  let best = null, bd = Infinity;
+  for (const p of pts){ const d = Math.abs(p[0] - t); if (d < bd && isNum(p[1])){ bd = d; best = p; } }
+  return bd <= tol ? best : null;
+}
+function extremes(pts){
+  let lo = null, hi = null;
+  for (const p of pts){ if (!isNum(p[1])) continue;
+    if (!lo || p[1] < lo[1]) lo = p; if (!hi || p[1] >= hi[1]) hi = p; }
+  return { lo, hi };
+}
+const mean = pts => { const v = pts.map(p => p[1]).filter(isNum); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+
+/* "↑0.6 °C in 1 h". Below `eps` it says steady rather than printing noise. */
+function trendText(pts, unit, eps, dp = 1){
+  if (pts.length < 2) return "";
+  const now = pts[pts.length - 1], then = valueAt(pts, now[0] - 3600, 1500);
+  if (!then) return "";
+  const d = now[1] - then[1];
+  if (Math.abs(d) < eps) return `<span>→ steady over 1 h</span>`;
+  return `<span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "↑" : "↓"}${Math.abs(d).toFixed(dp)}${unit}</span> in 1 h`;
+}
+
+/* Sparkline: the last 24 h as a line over a faint fill, in the tile's colour.
+   Scaled in a 100x26 box and stretched, with a non-scaling stroke so the line
+   keeps its weight whatever the tile width. */
+function sparkSvg(pts, colour, opts = {}){
+  const v = pts.filter(p => isNum(p[1]));
+  if (v.length < 3) return "";
+  const now = Date.now() / 1000, t0 = now - DAY_S;
+  let lo = opts.min != null ? Math.min(opts.min, ...v.map(p => p[1])) : Math.min(...v.map(p => p[1]));
+  let hi = Math.max(...v.map(p => p[1]));
+  if (hi - lo < (opts.minSpan || 1e-6)){ const c = (hi + lo) / 2, h = (opts.minSpan || 1) / 2; lo = c - h; hi = c + h; }
+  const X = t => ((t - t0) / DAY_S * 100).toFixed(2), Y = x => (24 - (x - lo) / (hi - lo) * 22).toFixed(2);
+  let d = "", area = "";
+  for (const s of splitGaps(v, 3 * 3600)){
+    if (s.length < 2) continue;
+    const line = s.map((p, i) => (i ? "L" : "M") + X(p[0]) + " " + Y(p[1])).join(" ");
+    d += line + " ";
+    area += line + ` L${X(s[s.length - 1][0])} 26 L${X(s[0][0])} 26 Z `;
+  }
+  const last = v[v.length - 1];
+  return `<svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${area}" fill="${colour}" opacity=".10"/>
+    <path d="${d}" fill="none" stroke="${colour}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    <line x1="${X(last[0])}" x2="${X(last[0])}" y1="${Y(last[1])}" y2="${Y(last[1])}" stroke="${colour}"
+      stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
+
+/* ------------------------------------------------------------ per-tile spec
+   spark(): what the tile draws; trend(): the small line above it;
+   detail(): the panel the tile opens. */
+const TILE = {
+  temp: {
+    spark: () => sparkSvg(series("temp"), css("--c-temp"), { minSpan: 2 }),
+    trend: () => trendText(series("temp"), " °C", 0.2),
+    detail: () => {
+      const T = series("temp"), D = dewSeries(), { lo, hi } = extremes(T);
+      const now = T[T.length - 1], yday = now && valueAt(T, now[0] - DAY_S, 2400);
+      const dy = now && yday ? now[1] - yday[1] : null;
+      return { title: "Temperature", cap: "°C · last 24 hours, with dew point", chart: "#sec-weather",
+        stats: [
+          ["24 h high", hi && `${hi[1].toFixed(1)} °C <small>${fmtTime(hi[0])}</small>`],
+          ["24 h low", lo && `${lo[1].toFixed(1)} °C <small>${fmtTime(lo[0])}</small>`],
+          ["vs this time yesterday", dy == null ? null : Math.abs(dy) < .3 ? "about the same"
+            : `${Math.abs(dy).toFixed(1)} °C ${dy > 0 ? "warmer" : "cooler"}`],
+          ["Dew point now", D.length ? `${D[D.length - 1][1].toFixed(1)} °C` : null]],
+        lines: [{ name: "Temperature", pts: T, colour: css("--c-temp"), area: true, unit: " °C" },
+                { name: "Dew point", pts: D, colour: css("--c-rh"), dash: "4 3", unit: " °C" }],
+        markers: [[hi, "high"], [lo, "low"]] };
+    } },
+  rh: {
+    spark: () => sparkSvg(series("rh"), css("--c-rh"), { minSpan: 10 }),
+    trend: () => trendText(series("rh"), " %", 2, 0),
+    detail: () => {
+      const R = series("rh"), { lo, hi } = extremes(R), D = dewSeries();
+      const dp = D.length ? D[D.length - 1][1] : null;
+      const feel = dp == null ? null : dp < 10 ? "dry" : dp < 13 ? "comfortable" : dp < 16 ? "a little humid"
+        : dp < 18 ? "humid" : dp < 21 ? "muggy" : "oppressive";
+      return { title: "Relative humidity", cap: "% · last 24 hours", chart: "#sec-weather", yMin: 0, yMax: 100,
+        stats: [["24 h high", hi && `${Math.round(hi[1])} % <small>${fmtTime(hi[0])}</small>`],
+                ["24 h low", lo && `${Math.round(lo[1])} % <small>${fmtTime(lo[0])}</small>`],
+                ["Dew point", dp == null ? null : `${dp.toFixed(1)} °C <small>${feel}</small>`]],
+        lines: [{ name: "Humidity", pts: R, colour: css("--c-rh"), area: true, unit: " %", dp: 0 }],
+        markers: [[hi, "high"], [lo, "low"]] };
+    } },
+  wind: {
+    spark: () => sparkSvg(series("wind"), css("--c-wind"), { min: 0, minSpan: 5 }),
+    trend: () => { const W = series("wind"), { hi } = extremes(series("gust").length ? series("gust") : W);
+      return hi ? `24 h max gust <span class="mono">${hi[1].toFixed(1)}</span> km/h` : ""; },
+    detail: () => {
+      const W = series("wind"), G = series("gust"), Dd = series("dir");
+      const { hi } = extremes(G.length ? G : W), m = mean(W);
+      /* prevailing direction as a speed-weighted vector mean, so a calm night
+         swinging round the vane does not outvote a breezy afternoon */
+      let sx = 0, sy = 0; const wm = new Map(W);
+      for (const [t, d] of Dd){ const s = wm.get(t); if (!isNum(s) || !isNum(d)) continue;
+        sx += s * Math.sin(d * Math.PI / 180); sy += s * Math.cos(d * Math.PI / 180); }
+      const prev = Math.hypot(sx, sy) > 0 ? cardinal(mod(Math.atan2(sx, sy) * 180 / Math.PI, 360)) : null;
+      const bf = hi ? beaufort(hi[1]) : null;
+      return { title: "Wind", cap: "km/h · last 24 hours · arrows show where the wind blew from", chart: "#sec-weather", yMin: 0,
+        stats: [["Strongest gust", hi && `${hi[1].toFixed(1)} km/h <small>${fmtTime(hi[0])}${bf ? " · Bft " + bf.f : ""}</small>`],
+                ["Mean speed", m == null ? null : `${m.toFixed(1)} km/h`],
+                ["Prevailing", prev]],
+        lines: [{ name: "Gust", pts: G, colour: css("--c-wind"), dash: "2 3", unit: " km/h", width: 1.2 },
+                { name: "Wind", pts: W, colour: css("--c-wind"), area: true, unit: " km/h" }],
+        arrows: Dd, arrowSpeed: wm };
+    } },
+  rain: {
+    spark: () => sparkSvg(series("rain_today"), css("--c-rain"), { min: 0, minSpan: 1 }),
+    trend: () => { const L = lastRain(); return L ? `Last rain ${L}` : ""; },
+    detail: () => {
+      const R = series("rain_today"), daily = (HIST && HIST.weather && HIST.weather.ok && HIST.weather.daily) || [];
+      const week = daily.map(d => d.rain).filter(isNum).reduce((a, b) => a + b, 0);
+      const wet = daily.filter(d => isNum(d.rain) && d.rain >= 0.2).length;
+      const now = liveValue("rain_today");
+      return { title: "Rain", cap: "mm since local midnight · last 24 hours", chart: "#sec-weather", yMin: 0, step: true,
+        stats: [["Today", now ? `${now[1].toFixed(1)} mm` : null],
+                ["Last 7 days", daily.length ? `${week.toFixed(1)} mm <small>${wet} wet day${wet === 1 ? "" : "s"}</small>` : null],
+                ["Last rain", lastRain()]],
+        lines: [{ name: "Rain today", pts: R, colour: css("--c-rain"), area: true, unit: " mm" }] };
+    } },
+  uv: {
+    spark: () => sparkSvg(series("uvi"), css("--uv-high"), { min: 0, minSpan: 3 }),
+    trend: () => { const { hi } = extremes(todayOnly(series("uvi"))); return hi && hi[1] > 0 ? `Peak today <span class="mono">${hi[1].toFixed(0)}</span> at ${fmtTime(hi[0])}` : ""; },
+    detail: () => {
+      const S = series("solar"), U = series("uvi"), { hi } = extremes(todayOnly(U)), sh = extremes(todayOnly(S)).hi;
+      return { title: "Sunshine & UV", cap: "Solar radiation, W/m² · last 24 hours", chart: "#sec-sky", yMin: 0,
+        stats: [["Peak UV today", hi ? `${hi[1].toFixed(0)} <small>${uvBand(hi[1]).name} · ${fmtTime(hi[0])}</small>` : null],
+                ["Peak sunshine today", sh ? `${Math.round(sh[1])} W/m² <small>${fmtTime(sh[0])}</small>` : null]],
+        lines: [{ name: "Solar", pts: S, colour: css("--sun"), area: true, unit: " W/m²", dp: 0 }] };
+    } },
+  pm25: aqSpec("pm25", "PM₂.₅", 15, "--c-pm25"),
+  pm10: aqSpec("pm10", "PM₁₀", 45, "--c-pm10"),
+  sun: { spark: () => "", trend: () => dayLengthText(), detail: sunDetail },
+  moon: { spark: () => "", trend: () => { const n = nextPhases(Date.now() / 1000)[0];
+      return n ? `${n.name} ${fmtDow(n.t)} ${parseInt(fmtDay(n.t), 10)}` : ""; }, detail: moonDetail },
+};
+
+function aqSpec(key, label, who, colourVar){
+  return {
+    spark: () => sparkSvg(series(key), css(colourVar), { min: 0, minSpan: who / 2 }),
+    trend: () => { const m = mean(series(key)); return m == null ? "" : `24 h mean <span class="mono">${m.toFixed(1)}</span>`; },
+    detail: () => {
+      const P = series(key), m = mean(P), { hi } = extremes(P);
+      return { title: label, cap: `µg/m³ · last 24 hours · dashed line: WHO 24-hour guideline (${who})`, chart: "#sec-air", yMin: 0,
+        stats: [["24 h mean", m == null ? null : `${m.toFixed(1)} µg/m³ <small>${m <= who ? "within" : "above"} WHO guideline</small>`],
+                ["24 h peak", hi && `${hi[1].toFixed(1)} µg/m³ <small>${fmtTime(hi[0])}</small>`]],
+        lines: [{ name: label, pts: P, colour: css(colourVar), area: true, unit: " µg/m³" }], guide: who };
+    } };
+}
+
+const todayOnly = pts => { const m = localMidnight(Date.now() / 1000); return pts.filter(p => p[0] >= m); };
+
+/* When it last rained, from the hourly archive and the live counter. */
+function lastRain(){
+  const live = liveValue("rain_today");
+  const R = series("rain_today");
+  for (let i = R.length - 1; i > 0; i--)
+    if (isNum(R[i][1]) && isNum(R[i - 1][1]) && R[i][1] > R[i - 1][1] && localMidnight(R[i][0]) === localMidnight(R[i - 1][0]))
+      return relDay(R[i][0], true);
+  if (live && live[1] > 0) return "earlier today";
+  const h = HIST && HIST.weather && HIST.weather.ok ? HIST.weather.hourly : null;
+  if (h) for (let i = h.t.length - 1; i >= 0; i--) if (isNum(h.rain[i]) && h.rain[i] > 0) return relDay(h.t[i], false);
+  return h ? "over a week ago" : null;
+}
+function relDay(ts, withTime){
+  const d = Math.round((localMidnight(Date.now() / 1000) - localMidnight(ts)) / DAY_S);
+  const when = d <= 0 ? "today" : d === 1 ? "yesterday" : fmtDow(ts);
+  return withTime && d <= 1 ? `${when} ${fmtTime(ts)}` : when;
+}
+
+/* ---------------------------------------------------------------- sun */
+function dayLength(ts){ const s = sunTimes(ts); return s.rise && s.set ? s.set - s.rise : null; }
+const hm = sec => `${Math.floor(sec / 3600)} h ${String(Math.round(sec % 3600 / 60)).padStart(2, "0")} min`;
+function dayLengthText(){
+  const t = Date.now() / 1000, a = dayLength(t), b = dayLength(t - DAY_S);
+  if (!a) return "";
+  const d = b ? Math.round(a - b) : null;
+  const ds = d == null ? "" : ` · ${d >= 0 ? "+" : "−"}${Math.floor(Math.abs(d) / 60)}:${String(Math.abs(d) % 60).padStart(2, "0")}`;
+  return `Day <span class="mono">${hm(a)}</span>${ds}`;
+}
+/* sunAltitude() works in radians; this panel speaks degrees. */
+const altDeg = x => sunAltitude(x) * 180 / Math.PI;
+function sunDetail(){
+  const t = Date.now() / 1000, m0 = localMidnight(t), s = sunTimes(t);
+  const pts = []; let noon = null;
+  for (let x = m0; x <= m0 + DAY_S; x += 600){ const a = altDeg(x); pts.push([x, +a.toFixed(1)]); if (!noon || a > noon[1]) noon = [x, a]; }
+  /* golden hour: the sun between 6° above the horizon and 4° below it */
+  const crossing = (from, to, dir) => { for (let x = from; x <= to; x += 60){ const a = altDeg(x);
+      if (dir > 0 ? a >= 6 : a <= 6) return x; } return null; };
+  const gm = s.rise ? crossing(s.rise, s.rise + 3 * 3600, 1) : null;
+  const ge = s.set ? crossing(s.set - 3 * 3600, s.set, -1) : null;
+  const len = dayLength(t), b = dayLength(t - DAY_S);
+  const d = len && b ? Math.round(len - b) : null;
+  return { title: "Sun", cap: "Height of the sun above the horizon today, degrees · shaded: golden hour", chart: null,
+    domain: [m0, m0 + DAY_S], hourBand: [-4, 6], nowMark: [t, altDeg(t)],
+    stats: [["Sunrise", s.rise ? fmtTime(s.rise) : null], ["Solar noon", `${fmtTime(noon[0])} <small>${noon[1].toFixed(0)}° high</small>`],
+            ["Sunset", s.set ? fmtTime(s.set) : null],
+            ["Day length", len ? `${hm(len)}${d == null ? "" : ` <small>${d >= 0 ? "+" : "−"}${Math.floor(Math.abs(d) / 60)} min ${Math.abs(d) % 60} s vs yesterday</small>`}` : null],
+            ["Golden hour", gm && ge ? `until ${fmtTime(gm)} · from ${fmtTime(ge)}` : null]],
+    lines: [{ name: "Sun height", pts, colour: css("--sun"), unit: "°", dp: 0 }], zero: true };
+}
+
+/* --------------------------------------------------------------- moon */
+function nextPhases(t){
+  const names = ["New moon", "First quarter", "Full moon", "Last quarter"], out = [];
+  /* signed distance from a phase, in cycles: crosses zero upward at the phase */
+  const off = (x, k) => mod(moonPhase(x).frac - k / 4 + 0.5, 1) - 0.5;
+  for (let x = t + 3600; x < t + 32 * DAY_S && out.length < 4; x += 3600)
+    for (let k = 0; k < 4; k++){
+      const a = off(x - 3600, k), b = off(x, k);
+      if (a < 0 && b >= 0 && b - a < 0.5){
+        let lo = x - 3600, hi = x;                 /* bisect to the minute */
+        /* the phase model is good to a few hours, so only the date is shown */
+        while (hi - lo > 60){ const m = (lo + hi) / 2; if (off(m, k) < 0) lo = m; else hi = m; }
+        out.push({ name: names[k], t: hi });
+      }
+    }
+  return out.sort((p, q) => p.t - q.t);
+}
+function moonDetail(){
+  const t = Date.now() / 1000, ph = moonPhase(t);
+  return { title: "Moon", cap: `${moonName(ph.frac)} · ${Math.round(ph.illum * 100)} % lit · ${(ph.frac * 29.53).toFixed(1)} days since new moon`,
+    chart: "#sec-sky", stats: [], phases: nextPhases(t) };
+}
+
+/* -------------------------------------------------------- the detail panel */
+let OPEN = null;
+function openDetail(key){
+  const panel = $("#now-detail");
+  document.querySelectorAll(".tile.live").forEach(tl => tl.setAttribute("aria-expanded", tl.dataset.key === key && OPEN !== key ? "true" : "false"));
+  if (!key || OPEN === key){ OPEN = null; panel.hidden = true; panel.innerHTML = ""; return; }
+  OPEN = key;
+  panel.hidden = false;          /* first, so the chart measures a real width */
+  paintDetail();
+  const r = panel.getBoundingClientRect();
+  if (r.bottom > innerHeight) panel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+}
+function paintDetail(){
+  const panel = $("#now-detail");
+  if (!OPEN || !TILE[OPEN]) return;
+  const d = TILE[OPEN].detail();
+  const stats = d.stats.filter(s => s[1]).map(([k, v]) => `<div class="nd-stat"><div class="k">${k}</div><div class="v mono">${v}</div></div>`).join("");
+  const phases = d.phases ? `<div class="nd-phases">${d.phases.map(p => `<div class="nd-phase">${moonSvg(p.t + 1)}
+      <div><div class="k">${p.name}</div><div class="v">${fmtDow(p.t)} ${parseInt(fmtDay(p.t), 10)}</div></div></div>`).join("")}</div>` : "";
+  panel.innerHTML = `<div class="nd-head"><div><h3>${d.title}</h3><p class="cap">${d.cap}</p></div>
+      <button class="nd-close" type="button" aria-label="Close">×</button></div>
+    ${stats ? `<div class="nd-stats">${stats}</div>` : ""}${phases}
+    ${d.lines ? `<div class="plot" id="nd-plot"></div>` : ""}
+    ${d.chart ? `<div class="nd-foot"><a href="${d.chart}">Full 7-day chart ↓</a></div>` : ""}`;
+  panel.querySelector(".nd-close").onclick = () => { const k = OPEN; openDetail(k);
+    const tile = document.querySelector(`.tile.live[data-key="${k}"]`); if (tile) tile.focus(); };
+  if (d.lines) drawDetail($("#nd-plot"), d);
+}
+function drawDetail(host, d){
+  const now = Date.now() / 1000;
+  const dom = d.domain || [now - DAY_S, now];
+  const vals = d.lines.flatMap(l => l.pts.map(p => p[1])).concat(d.guide ? [d.guide] : []);
+  if (!d.lines.some(l => l.pts.filter(p => isNum(p[1])).length > 1))
+    return noData(host, "Not enough readings yet for this sensor's last 24 hours");
+  const p = makePlot(host, { domain: dom, extent: vals, yMin: d.yMin, yMax: d.yMax, height: 200, hourTicks: true,
+    pad: { t: d.arrows ? 30 : 16 } });
+  if (d.hourBand) p.band(d.hourBand[0], d.hourBand[1], css("--sun"), .16);
+  if (d.zero && p.lo < 0) p.add(el("line", { x1: p.pad.l, x2: p.W - p.pad.r, y1: p.Y(0), y2: p.Y(0), stroke: css("--ink-3"), "stroke-width": 1 }));
+  if (d.guide) p.line([[dom[0], d.guide], [dom[1], d.guide]], css("--ink-3"), 1, "5 4");
+  for (const l of d.lines){
+    let pts = l.pts.filter(q => q[0] >= dom[0] - 1800);
+    if (d.step){ const st = []; pts.forEach((q, i) => { if (i) st.push([q[0], pts[i - 1][1]]); st.push(q); }); pts = st; }
+    if (l.area) p.area(pts, l.colour);
+    p.line(pts, l.colour, l.width || 2, l.dash);
+  }
+  for (const [m, lab] of d.markers || []) if (m) p.marker(m[0], m[1], css("--ink-2"), `${lab} ${m[1].toFixed(1)}`, lab === "low");
+  if (d.nowMark){
+    p.add(el("line", { x1: p.X(d.nowMark[0]), x2: p.X(d.nowMark[0]), y1: p.pad.t, y2: p.pad.t + p.ih, stroke: css("--axis"), "stroke-dasharray": "3 3" }));
+    p.add(el("circle", { cx: p.X(d.nowMark[0]), cy: p.Y(d.nowMark[1]), r: 5, fill: css("--sun"), stroke: "#fff", "stroke-width": 1.5 }));
+  }
+  if (d.arrows){
+    /* one arrow every two hours along the top, pointing downwind */
+    for (let t = Math.ceil(dom[0] / 7200) * 7200; t <= dom[1]; t += 7200){
+      const q = valueAt(d.arrows, t, 1800); if (!q) continue;
+      const s = d.arrowSpeed.get(q[0]);
+      if (isNum(s) && s < 1) continue;
+      const x = p.X(t), y = 14, a = (q[1] + 90) * Math.PI / 180, L = 6;
+      p.add(el("line", { x1: x - Math.cos(a) * L, y1: y - Math.sin(a) * L, x2: x + Math.cos(a) * L, y2: y + Math.sin(a) * L,
+        stroke: css("--c-wind"), "stroke-width": 1.6, "marker-end": "url(#nd-arrow)" }));
+    }
+    const defs = el("defs"), mk = el("marker", { id: "nd-arrow", viewBox: "0 0 6 6", refX: 3, refY: 3, markerWidth: 5, markerHeight: 5, orient: "auto" });
+    mk.appendChild(el("path", { d: "M0 0 L6 3 L0 6 Z", fill: css("--c-wind") })); defs.appendChild(mk); p.svg.prepend(defs);
+  }
+  const shown = d.lines.map(l => ({ name: l.name, colour: l.colour, pts: l.pts, unit: l.unit, dp: l.dp }));
+  attachHover(host, p, shown.slice().reverse(), (v, s) => isNum(v) ? v.toFixed(s.dp == null ? 1 : s.dp) + (s.unit || "") : "--");
+}
+
+/* ---------------------------------------------------------- tile upgrade
+   Runs after every repaint of the tiles: adds the trend and sparkline,
+   makes the tile operable, and flags any value that changed since the last
+   reading so a refresh is visible rather than silent. */
+let LAST_VALS = {};
+function enhanceTiles(){
+  document.querySelectorAll("#now .tile[data-key]").forEach(tile => {
+    const key = tile.dataset.key, spec = TILE[key];
+    if (!spec || tile.classList.contains("live")) return;
+    tile.classList.add("live");
+    tile.setAttribute("role", "button");
+    tile.setAttribute("tabindex", "0");
+    tile.setAttribute("aria-expanded", OPEN === key ? "true" : "false");
+    tile.setAttribute("aria-controls", "now-detail");
+    let tr = "", sp = "";
+    try { tr = spec.trend() || ""; sp = spec.spark() || ""; } catch (e) { /* a tile without a history is still a tile */ }
+    if (tr) tile.insertAdjacentHTML("beforeend", `<div class="trend">${tr}</div>`);
+    if (sp) tile.insertAdjacentHTML("beforeend", sp);
+    const val = tile.querySelector(".val");
+    if (val){
+      const txt = val.textContent.trim();
+      if (LAST_VALS[key] != null && LAST_VALS[key] !== txt) val.classList.add("changed");
+      LAST_VALS[key] = txt;
+    }
+    const go = () => openDetail(key);
+    tile.addEventListener("click", go);
+    tile.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); go(); } });
+  });
+  if (OPEN && !document.querySelector(`#now .tile.live[data-key="${OPEN}"]`)) openDetail(null);
+  else if (OPEN) paintDetail();
+}
+addEventListener("keydown", e => { if (e.key === "Escape" && OPEN){ const k = OPEN; openDetail(k);
+  const t = document.querySelector(`.tile.live[data-key="${k}"]`); if (t) t.focus(); } });
+
+/* ------------------------------------------------------------ live bar
+   The countdown is to the page's next check, not the station's next reading:
+   it is the one thing this page actually controls. */
+let NEXT_CHECK = 0, CHECKING = false;
+function newestReading(){
+  const c = [];
+  if (CUR) for (const k of ["weather", "air", "sky"]) if (CUR[k] && CUR[k].ok && isNum(CUR[k].time)) c.push(CUR[k].time);
+  return c.length ? Math.max(...c) : null;
+}
+function tickLive(){
+  const bar = $("#live-bar"), txt = $("#live-txt");
+  if (!bar) return;
+  const t = newestReading();
+  const mins = t ? Math.max(0, Math.round((Date.now() / 1000 - t) / 60)) : null;
+  bar.dataset.stale = mins == null ? "2" : staleLevel(mins);
+  const left = Math.max(0, Math.round((NEXT_CHECK - Date.now()) / 1000));
+  txt.textContent = CHECKING ? "Checking…"
+    : `${mins == null ? "No reading" : "Reading " + ago(mins)} · next check ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+}
+async function liveRefresh(){
+  if (CHECKING) return;
+  CHECKING = true;
+  const btn = $("#live-refresh"); btn.disabled = true; btn.classList.add("spin"); tickLive();
+  try { await refreshHero(); } finally {
+    CHECKING = false; btn.disabled = false; btn.classList.remove("spin");
+    NEXT_CHECK = Date.now() + REFRESH_MS; tickLive();
+  }
 }
 
 function renderAQ(){
@@ -1080,7 +1584,7 @@ function renderAQ(){
     : v <= who * 2.3 ? ["st-mod", "Moderate"] : ["st-poor", "Poor"];
   const tile = (o, lab, v, who) => {
     const b = band(v, who);
-    return `<div class="tile ${o}">
+    return `<div class="tile ${o}" data-key="${o === "o4" ? "pm25" : "pm10"}">
       <div class="lab">${lab}</div>
       <div class="val mono">${isNum(v) ? v.toFixed(1) : "--"}<span class="u"> µg/m³</span></div>
       <div class="sm"><span class="status ${b[0]}">${b[1]}</span> · WHO limit <span class="mono">${who}</span></div>
@@ -1513,7 +2017,7 @@ async function loadCurrent(){
 
 async function refreshHero(){
   try { await loadCurrent(); } catch (e) { /* keep whatever we had */ }
-  renderNow(); renderAQ(); renderFreshness();
+  renderNow(); renderAQ(); renderFreshness(); enhanceTiles();
 }
 
 function drawAll(){
@@ -1560,7 +2064,20 @@ addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawAll, 18
   setNote();
   drawAll();
   await refreshHero();
-  setInterval(refreshHero, REFRESH_MS);
+  NEXT_CHECK = Date.now() + REFRESH_MS;
+  $("#live-refresh").addEventListener("click", liveRefresh);
+  /* one clock for the countdown, the "updated … ago" pill, and the 10-minute
+     check, so the three can never drift apart */
+  setInterval(() => {
+    if (!CHECKING && Date.now() >= NEXT_CHECK) liveRefresh();
+    tickLive();
+  }, 1000);
+  setInterval(renderFreshness, 30 * 1000);
+  /* a tab left in the background comes back stale; check on return */
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && newestReading() && Date.now() / 1000 - newestReading() > 600) liveRefresh();
+  });
+  tickLive();
 })();
 </script>
 </body>
