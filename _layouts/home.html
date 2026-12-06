@@ -1,0 +1,60 @@
+---
+layout: default
+---
+
+{% include base_path %}
+{% assign author = site.author %}
+
+{% comment %}
+  Landing page: the biography (the page content) beside the portrait.
+  No sidebar.
+{% endcomment %}
+
+<style>
+  body { background: #fcfdfd url("{{ base_path }}/images/flow-bg.jpg") right top / cover no-repeat fixed; }
+
+  #main.rv-home { max-width: 1200px; width: 100%; margin: 0 auto; float: none; padding: clamp(56px, 16vh, 190px) 24px 96px; box-sizing: border-box;
+    display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 64px; align-items: start; }
+  .rv-side { margin-right: 24px; }
+  .rv-bio { font-size: 22px; line-height: 1.72; color: #1f2937; max-width: 46em; }
+  .rv-bio p { margin: 0 0 1.5em; }
+  .rv-bio p:last-child { margin-bottom: 0; }
+  .rv-bio a { color: var(--global-link-color, #2f7f93); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: rgba(47,127,147,.35); }
+  .rv-bio a:hover { text-decoration-color: currentColor; }
+
+  .rv-portrait img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; }
+  .rv-links { display: flex; justify-content: center; gap: 40px; margin: 26px 0 0; padding: 0; list-style: none; font-size: 26px; }
+  .rv-links a { color: #4b5563; text-decoration: none; }
+  .rv-links a:hover { color: var(--global-link-color, #2f7f93); }
+
+  @media (max-width: 900px) {
+    #main.rv-home { grid-template-columns: minmax(0, 1fr) 240px; gap: 40px; padding-top: 56px; }
+    .rv-side { margin-right: 0; }
+    .rv-bio { font-size: 19px; }
+  }
+  @media (max-width: 640px) {
+    #main.rv-home { grid-template-columns: 1fr; gap: 28px; padding: 32px 16px 56px; }
+    .rv-side { margin-right: 0; order: -1; display: flex; align-items: flex-end; gap: 20px; }
+    .rv-portrait { width: 132px; flex: none; }
+    .rv-links { margin: 0; justify-content: flex-start; gap: 20px; font-size: 22px; }
+    body { background-image: none; }
+  }
+</style>
+
+<main id="main" class="rv-home" role="main">
+  <div class="rv-bio" itemprop="text">
+    {{ content }}
+  </div>
+
+  <aside class="rv-side">
+    <div class="rv-portrait">
+      <img src="{{ base_path }}/images/{{ author.avatar }}" alt="Portrait of {{ author.name }}" width="400" height="600">
+    </div>
+    <ul class="rv-links">
+      {% if author.email %}<li><a href="mailto:{{ author.email }}" aria-label="Email" title="Email"><i class="fas fa-fw fa-envelope" aria-hidden="true"></i></a></li>{% endif %}
+      {% if author.googlescholar %}<li><a href="{{ author.googlescholar }}" aria-label="Google Scholar" title="Google Scholar"><i class="ai ai-google-scholar ai-fw" aria-hidden="true"></i></a></li>{% endif %}
+      {% if author.github %}<li><a href="https://github.com/{{ author.github }}" aria-label="GitHub" title="GitHub"><i class="fab fa-fw fa-github" aria-hidden="true"></i></a></li>{% endif %}
+      {% if author.linkedin %}<li><a href="https://www.linkedin.com/in/{{ author.linkedin }}" aria-label="LinkedIn" title="LinkedIn"><i class="fab fa-fw fa-linkedin" aria-hidden="true"></i></a></li>{% endif %}
+    </ul>
+  </aside>
+</main>
