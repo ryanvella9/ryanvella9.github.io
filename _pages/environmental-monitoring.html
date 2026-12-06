@@ -1548,7 +1548,7 @@ function tickLive(){
   bar.dataset.stale = mins == null ? "2" : staleLevel(mins);
   const left = Math.max(0, Math.round((NEXT_CHECK - Date.now()) / 1000));
   txt.textContent = CHECKING ? "Checking…"
-    : `${mins == null ? "No reading" : "Reading " + ago(mins)} · next check ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    : (mins == null ? "No reading" : "Reading " + ago(mins));
 }
 async function liveRefresh(){
   if (CHECKING) return;
@@ -1587,7 +1587,7 @@ function renderAQ(){
     return `<div class="tile ${o}" data-key="${o === "o4" ? "pm25" : "pm10"}">
       <div class="lab">${lab}</div>
       <div class="val mono">${isNum(v) ? v.toFixed(1) : "--"}<span class="u"> µg/m³</span></div>
-      <div class="sm"><span class="status ${b[0]}">${b[1]}</span> · WHO limit <span class="mono">${who}</span></div>
+      <div class="sm"><span class="status ${b[0]}">${b[1]}</span></div>
     </div>`;
   };
   host.innerHTML = tile("o4", "PM<sub>2.5</sub>", pm25, 15) + tile("o5", "PM<sub>10</sub>", pm10, 45);
