@@ -1,7 +1,6 @@
 ---
 layout: archive
 title: "Outreach"
-eyebrow: "Science communication"
 permalink: /outreach/
 author_profile: true
 ---

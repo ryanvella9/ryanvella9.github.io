@@ -1,7 +1,6 @@
 ---
 layout: archive
 title: "Research"
-eyebrow: "Atmospheric science"
 permalink: /research/
 author_profile: true
 ---

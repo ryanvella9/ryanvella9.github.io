@@ -1,7 +1,6 @@
 ---
 permalink: /
 title: "About Me"
-eyebrow: "Atmospheric scientist · ETH Zurich"
 author_profile: true
 cover:
   video: cover-clouds.mp4
