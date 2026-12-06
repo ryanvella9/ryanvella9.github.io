@@ -136,43 +136,9 @@ title: "Weather"
   button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
   button:disabled { opacity: .4; cursor: not-allowed; }
 
-  /* ---- two-level navigation ---- */
-  header { position: relative; padding: 0 20px; }
-  .bar { min-height: 50px; }
-  .tabs { display: flex; gap: 22px; margin-left: 0; align-self: stretch; }
-  header .tabs button {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: 14px; font-weight: 500; color: #475569;
-    padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
-    background: none; white-space: nowrap;
-  }
-  header .tabs button:hover:not(:disabled) { background: none; color: #0f172a; }
-  header .tabs button[aria-pressed="true"] { background: none; color: #0f172a; font-weight: 600; border-bottom-color: var(--accent); }
-  header .tabs button[data-menu]::after {
-    content: ""; width: 6px; height: 6px; margin-top: -3px;
-    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
-    transform: rotate(45deg); opacity: .55;
-  }
-  /* Row 2: the open tab's options, always visible. */
-  .subnav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 0 10px;
-            border-top: 1px solid var(--border); min-height: 48px; box-sizing: border-box; }
-  .subnav:empty { display: none; }
-  .subnav .sn-label { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase;
-                      color: var(--muted); margin-right: 6px; }
-  .subnav .sn-note { font-size: 13px; color: var(--muted); }
-  .subnav button { font-size: 13px; padding: 6px 13px; border-radius: 999px; }
-  /* Dropdown: the same options, reachable without opening the tab first. */
-  .tabmenu { position: absolute; z-index: 60; min-width: 250px; padding: 6px; background: #fff;
-             border: 1px solid var(--border); border-radius: 10px;
-             box-shadow: 0 10px 30px rgba(15, 23, 42, .14); }
-  .tabmenu button { display: block; width: 100%; text-align: left; border: 0; border-radius: 7px;
-                    padding: 8px 10px; background: none; font-size: 13.5px; color: #0f172a; }
-  .tabmenu button:hover, .tabmenu button:focus-visible { background: var(--accent-soft); }
-  .tabmenu button[aria-checked="true"] { font-weight: 600; color: var(--accent); }
-  .tabmenu button small { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; color: var(--muted); }
-  /* Selectors the sub-nav replaces. Kept in the page because their builders
-     and keyboard shortcuts still drive them; only their duplicate rows go. */
-  #domain-group, #chart-group, #sat-source-group, #mg-place-group { display: none !important; }
+  .tabs { display: flex; gap: 3px; margin-left: 6px; }
+  .tabs button { font-size: 12px; padding: 5px 11px; }
+  .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 
   body.busy { cursor: progress; }
 
@@ -575,11 +541,7 @@ title: "Weather"
 
   @media (max-width: 760px) {
     main { padding: 8px 10px 14px; }
-    header { padding: 0 12px; }
-    .tabs { gap: 18px; }
-    .subnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-    .subnav::-webkit-scrollbar { display: none; }
-    .subnav button { flex: 0 0 auto; }
+    header { padding: 7px 10px; }
     h1 { font-size: 15px; }
     #cycles { display: none; }          /* the timebar already carries the run */
     .bar { gap: 6px; min-width: 0; }
@@ -603,8 +565,7 @@ title: "Weather"
     .controls::-webkit-scrollbar { display: none; }
     .group { flex: 0 0 auto; }
     .tabs { margin-left: 0; }
-    .controls button { padding: 7px 11px; }   /* touch targets */
-    header .tabs button { padding: 14px 0 12px; }
+    .tabs button, .controls button { padding: 7px 11px; }   /* touch targets */
 
     .timebar { padding: 6px 10px; gap: 4px 10px; }
     .tb-when b { font-size: 22px; }
@@ -627,32 +588,46 @@ title: "Weather"
 </style>
 </head>
 <body>
-{% include sitebar.html %}
-<div style="max-width:1200px;margin:0 auto;padding:0 24px">{% include page-heading.html title="Weather" %}</div>
 
 <header>
   <div class="bar">
-    <!-- Two-level navigation. The tabs are the six things this page shows, in
-         the order a forecast is read: the point forecast first (the page opens
-         here), then the synoptic pattern behind it, the regional panels, and
-         the observations to check them against. A tab with options carries a
-         caret: hovering it opens a menu of those options, and the row under the
-         tabs always lists the options of the tab that is open, so touch and
-         keyboard readers reach every one too. The same options used to sit in
-         each view's control bar under four different names. -->
-    <nav class="tabs" id="tabs" aria-label="Forecast views">
-      <button data-view="mgram" data-menu="mgram" aria-pressed="false">Meteogram</button>
-      <button data-view="map" data-synoptic="1" data-menu="synoptic" aria-pressed="false">Synoptic charts</button>
-      <button data-view="map" data-menu="surface" aria-pressed="false">Surface panels</button>
-      <button data-view="sat" data-menu="sat" aria-pressed="false">Satellite</button>
+    <h1>Weather</h1>
+    <nav class="tabs" id="tabs">
+      <!-- One tab for the four Europe charts. They were three tabs, which put half
+           the tab bar on one frame and read as three unrelated pages; they are
+           one frame at four levels, and a reader who wants the synoptic
+           picture wants to leaf through all three rather than pick one from a
+           menu. Which of them is showing is chosen inside the view, by the
+           Chart row and by up/down.
+
+           First in the row because it is where the page opens, and the tab bar
+           should read in the order a forecast is read: the synoptic pattern,
+           then the point forecast under it, then the close-up fields, then the
+           observation to check them against.
+
+           Not pressed here, even though it is where the page is heading. Boot
+           paints the Central Med panel and only then asks for the upper-air
+           payload, so for as long as that download takes the frame on screen
+           really is the surface one — and the tab bar saying otherwise is the
+           exact failure showView's comment describes. applyHash presses this
+           when the chart actually arrives. -->
+      <button data-view="map" data-synoptic="1" aria-pressed="false">Synoptic charts</button>
+      <button data-view="mgram" aria-pressed="false">Meteogram</button>
+      <!-- Names no domain of its own, for the same reason the synoptic tab does
+           not: it reopens on whichever close-up frame the reader was last on,
+           which state.surface holds and which starts at the Central
+           Mediterranean rather than at Malta. Hard-coding one here is what made
+           pressing this tab while already on Malta throw the reader back out to
+           the basin — a lit tab that moves the page is worse than one that does
+           nothing. -->
+      <button data-view="map" aria-pressed="true">Surface panels</button>
       <button data-view="obs" aria-pressed="false">Malta Obs</button>
-      <button data-view="radar" aria-pressed="false">Malta Radar</button>
+      <button data-view="radar" aria-pressed="false">Radar</button>
+      <button data-view="sat" aria-pressed="false">Satellite</button>
     </nav>
-    <span class="spacer"></span>
     <small id="cycles">loading…</small>
+    <span class="spacer"></span>
   </div>
-  <div class="subnav" id="subnav" role="navigation" aria-label="Options for this view"></div>
-  <div class="tabmenu" id="tabmenu" role="menu" hidden></div>
 </header>
 
 <main>
@@ -997,7 +972,7 @@ title: "Weather"
       <div>
         <h2 id="mg-place">Point forecast</h2>
       </div>
-      <div class="group" style="margin-left:14px" id="mg-place-group">
+      <div class="group" style="margin-left:14px">
         <label>Place</label>
         <div class="btns" id="mg-places"></div>
       </div>
@@ -9454,16 +9429,11 @@ function applyHash() {
      busy cursor is the only cue for that, which is deliberate — the panel
      underneath is a real forecast, not a placeholder, and blanking it to prove
      something is loading would trade a readable frame for an empty one. */
-  /* The page opens on the meteogram for Valletta: the question most visitors
-     arrive with is "what will the weather do here", and the point forecast
-     answers it at a glance. The charts behind it are one tab away. If the
-     meteogram cannot load, the surface panel already painted underneath is
-     shown instead of an empty stage. */
-  const toLanding = () => openMeteogram()
-    .then(() => {
-      if (state.view !== 'mgram') { showView('map'); toDefaultModel(); }
-      document.body.classList.remove('booting');
-    });
+  const toLanding = () => switchDomain(state.synoptic)
+    .then(() => { showView('map'); drawAll(); syncTime(); })
+    // Whatever went wrong, there is a painted panel underneath: leave the
+    // reader on it rather than on a view that never arrived.
+    .catch((e) => { console.error(e); showView('map'); toDefaultModel(); });
 
   if (/^#radar(?:\/malta)?$/.test(BOOT_HASH)) {
     showView('radar');
@@ -9559,152 +9529,6 @@ function applyHash() {
     .then(() => (model !== state.model ? switchModel(model) : null))
     .then(seek)
     .catch((e) => { console.error(e); showView('map'); });
-}
-
-/* -------------------------------------------------------- navigation --
-
-   Row 1 is the six views (#tabs, handled above). Row 2 (#subnav) lists the
-   options of the open view, and #tabmenu shows the same options as a dropdown
-   when the pointer rests on a tab. Both are rebuilt from the page's own data
-   after anything that can change them, by wrapping the functions that do. */
-const NAV_SYNOPTIC_DESC = {
-  europe_jet: 'Jet stream and upper-level flow',
-  europe: 'Mid-level pattern and height anomaly',
-  europe_ivt: 'Moisture transport, atmospheric rivers',
-  europe_sfc: 'Isobars, highs and lows',
-  europe_rain: 'Rain accumulated over 24 hours',
-};
-const NAV_SAT_DESC = { mtg: 'Animated loop over Malta', medit: 'Animated loop, central Mediterranean', disc: 'Animated loop, full Earth disc' };
-
-function navItems(menu) {
-  if (menu === 'mgram') {
-    return Object.entries(MG_PLACES).map(([k, p]) => ({ key: k, label: p.label,
-      desc: 'Hour-by-hour point forecast', on: state.view === 'mgram' && k === (state.mgPlace || 'valletta') }));
-  }
-  if (menu === 'synoptic') {
-    return SYNOPTIC.map((x) => ({ key: x.domain, label: x.label, desc: NAV_SYNOPTIC_DESC[x.domain] || '',
-      on: state.view === 'map' && state.domain === x.domain }));
-  }
-  if (menu === 'surface') {
-    return Object.entries(DOMAIN_META).filter(([, d]) => !d.tabOnly)
-      .map(([k, d]) => ({ key: k, label: d.label, desc: 'Temperature, wind, rain and cloud',
-        on: state.view === 'map' && state.domain === k }));
-  }
-  if (menu === 'sat') {
-    return [...$('sat-sources').children].filter((b) => !b.hidden).map((b) => ({
-      key: b.dataset.source, label: b.textContent.trim(),
-      desc: NAV_SAT_DESC[b.dataset.source] || b.title || '',
-      on: state.view === 'sat' && satState.source === b.dataset.source }));
-  }
-  return [];
-}
-
-function navGo(menu, key) {
-  hideTabMenu();
-  if (menu === 'mgram') {
-    if (key && key !== state.mgPlace) {
-      setBusy(true);
-      ensureMgram(key).then(() => showView('mgram'))
-        .catch((e) => console.error(e)).finally(() => setBusy(false));
-    } else openMeteogram();
-    return;
-  }
-  if (menu === 'synoptic' || menu === 'surface') {
-    const dom = key || (menu === 'synoptic' ? state.synoptic : state.surface);
-    (dom === state.domain ? Promise.resolve() : switchDomain(dom))
-      .then(() => showView('map')).catch((e) => console.error(e));
-    return;
-  }
-  if (menu === 'sat') { showView('sat'); if (key) satSetSource(key); }
-}
-
-/* Which tab's options the second row shows: the open view's. */
-function navMenuForView() {
-  if (state.view === 'mgram') return 'mgram';
-  if (state.view === 'sat') return 'sat';
-  if (state.view === 'map') return isSynoptic(state.domain) ? 'synoptic' : 'surface';
-  return state.view;
-}
-const NAV_LABEL = { mgram: 'Place', synoptic: 'Chart', surface: 'Region', sat: 'Imagery' };
-const NAV_NOTE = {
-  obs: 'Latest measurements from weather stations across Malta',
-  radar: 'Observed rain radar over Malta and the central Mediterranean, last two hours',
-};
-
-function syncNav() {
-  const box = $('subnav');
-  if (!box) return;
-  const menu = navMenuForView();
-  box.innerHTML = '';
-  const items = navItems(menu);
-  if (items.length) {
-    const lab = document.createElement('span');
-    lab.className = 'sn-label';
-    lab.textContent = NAV_LABEL[menu];
-    box.appendChild(lab);
-    for (const it of items) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = it.label;
-      if (it.desc) b.title = it.desc;
-      b.setAttribute('aria-pressed', String(it.on));
-      b.onclick = () => navGo(menu, it.key);
-      box.appendChild(b);
-    }
-  } else if (NAV_NOTE[menu]) {
-    const n = document.createElement('span');
-    n.className = 'sn-note';
-    n.textContent = NAV_NOTE[menu];
-    box.appendChild(n);
-  }
-}
-
-/* Dropdown. Mouse only: on touch the tab press opens the view and row 2
-   carries its options, which is easier to hit than a menu under a finger. */
-let navHideTimer = 0;
-function hideTabMenu() { clearTimeout(navHideTimer); $('tabmenu').hidden = true; }
-function showTabMenu(tab) {
-  const menu = tab.dataset.menu;
-  const items = navItems(menu);
-  const m = $('tabmenu');
-  if (items.length < 2) { hideTabMenu(); return; }
-  clearTimeout(navHideTimer);
-  m.innerHTML = '';
-  for (const it of items) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('role', 'menuitemradio');
-    b.setAttribute('aria-checked', String(it.on));
-    b.textContent = it.label;
-    if (it.desc) { const d = document.createElement('small'); d.textContent = it.desc; b.appendChild(d); }
-    b.onclick = () => navGo(menu, it.key);
-    m.appendChild(b);
-  }
-  const hr = m.parentElement.getBoundingClientRect();
-  const tr = tab.getBoundingClientRect();
-  m.hidden = false;
-  const left = Math.min(tr.left - hr.left - 10, hr.width - m.offsetWidth - 8);
-  m.style.left = Math.max(8, left) + 'px';
-  m.style.top = (tr.bottom - hr.top + 4) + 'px';
-}
-for (const tab of $('tabs').children) {
-  if (!tab.dataset.menu) {
-    tab.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hideTabMenu(); });
-    continue;
-  }
-  tab.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') showTabMenu(tab); });
-  tab.addEventListener('pointerleave', () => { navHideTimer = setTimeout(hideTabMenu, 180); });
-}
-$('tabmenu').addEventListener('pointerenter', () => clearTimeout(navHideTimer));
-$('tabmenu').addEventListener('pointerleave', () => { navHideTimer = setTimeout(hideTabMenu, 180); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTabMenu(); });
-$('tabs').addEventListener('click', hideTabMenu);
-
-/* Keep both in step with whatever changed the view, frame, place or source. */
-for (const name of ['showView', 'syncControlGroups', 'satSetSource', 'buildMgPlaceButtons']) {
-  const f = globalThis[name];
-  if (typeof f !== 'function') continue;
-  globalThis[name] = function (...a) { const r = f.apply(this, a); syncNav(); return r; };
 }
 
 state.view = 'map';
