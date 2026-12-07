@@ -11,7 +11,7 @@ layout: default
 {% endcomment %}
 
 <style>
-  body { background: #f6f5f3 url("{{ base_path }}/images/topo-bg.jpg") center top / cover no-repeat fixed; }
+  body { background: #fff url("{{ base_path }}/images/topo-bg.svg") center top / cover no-repeat fixed; }
 
   #main.rv-home { max-width: 1200px; width: 100%; margin: 0 auto; float: none; padding: clamp(56px, 16vh, 190px) 24px 96px; box-sizing: border-box;
     display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 64px; align-items: start; }
@@ -19,8 +19,8 @@ layout: default
   .rv-bio { font-size: 22px; line-height: 1.72; color: #1f2937; max-width: 46em; }
   .rv-bio p { margin: 0 0 1.5em; }
   .rv-bio p:last-child { margin-bottom: 0; }
-  .rv-bio a { color: var(--global-link-color, #2f7f93); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: rgba(47,127,147,.35); }
-  .rv-bio a:hover { text-decoration-color: currentColor; }
+  .rv-bio a { color: var(--global-link-color, #2f7f93); text-decoration: none; }
+  .rv-bio a:hover { color: #1d5c6b; }
 
   .rv-portrait img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; }
   .rv-links { display: flex; justify-content: center; gap: 40px; margin: 26px 0 0; padding: 0; list-style: none; font-size: 26px; }
