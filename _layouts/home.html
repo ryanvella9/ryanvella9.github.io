@@ -22,6 +22,11 @@ layout: default
   .rv-bio a { color: var(--global-link-color, #2f7f93); text-decoration: none; }
   .rv-bio a:hover { color: #1d5c6b; }
 
+  .rv-cv { display: inline-flex; align-items: center; gap: 7px; margin-top: 30px; font-size: 15px; letter-spacing: .01em;
+    color: #6b7280 !important; text-decoration: none !important; border: 0 !important; }
+  .rv-cv svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .rv-cv:hover { color: var(--global-link-color, #2f7f93) !important; }
+
   .rv-portrait img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; }
   .rv-links { display: flex; justify-content: center; gap: 40px; margin: 26px 0 0; padding: 0; list-style: none; font-size: 26px; }
   .rv-links a { color: #4b5563; text-decoration: none; }
@@ -44,6 +49,7 @@ layout: default
 <main id="main" class="rv-home" role="main">
   <div class="rv-bio" itemprop="text">
     {{ content }}
+    <a class="rv-cv" href="{{ base_path }}/files/rv_cv.pdf" download><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7l3.2 3.2L11.2 7M3 13.5h10"/></svg>Download CV (PDF)</a>
   </div>
 
   <aside class="rv-side">
