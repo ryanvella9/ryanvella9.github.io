@@ -100,7 +100,7 @@ $list-measure-root: 100%;
   margin: 2.3em 0 0.7em;
   padding-bottom: 0.25em;
   border-bottom: 2px solid var(--global-dark-border-color);
-  font-family: $content-serif;
+  font-family: $content-sans;  /* same face as the landing page */
   font-size: 1.25em;
   font-weight: 600;
   line-height: 1.2;
@@ -147,9 +147,9 @@ $list-measure-root: 100%;
 /* An h3 for the outline, but sized as a list entry, not a heading. */
 .pub-title {
   margin: 0 0 0.2em;
-  font-family: $content-serif;
+  font-family: $content-sans;  /* same face as the landing page */
   font-size: 1.05em;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--global-text-color); /* accent arrives on hover, not at rest */
 
