@@ -120,6 +120,9 @@ h1{margin:0;font-size:clamp(34px,5vw,var(--t-2xl));line-height:1.05;letter-spaci
 .tile .val.changed{animation:val-flash 1.6s ease-out;border-radius:6px}
 @media (prefers-reduced-motion:reduce){ .tile .val.changed{animation:none} .tile.live{transition:none} }
 
+/* the day in words, above the tiles */
+.today-line{margin:0 0 18px;max-width:820px;min-height:3.1em;font-size:18px;line-height:1.55;color:var(--ink-2)}
+
 /* live toolbar beside the "Right now" kicker */
 .now-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;flex-wrap:wrap}
 .now-head .kicker{margin:0}
@@ -316,6 +319,7 @@ footer.site a{color:var(--ink-2)}
             <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>Refresh</button>
       </div>
     </div>
+    <p class="today-line" id="today-line"></p>
     <p class="sr-only">Select a tile to see its last 24 hours.</p>
     <div class="tiles">
       <div id="now-body">
@@ -1963,9 +1967,9 @@ const niceDate = key => {
 /* =====================================================================
    Boot / refresh
    ===================================================================== */
-async function getJSON(url, bust){
+async function getJSON(url, bust, ms = 15000){
   const u = bust ? url + (url.includes("?") ? "&" : "?") + "t=" + Date.now() : url;
-  const r = await fetch(u, { cache: "no-store" });
+  const r = await fetch(u, { cache: "no-store", signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error(url + " -> HTTP " + r.status);
   return r.json();
 }
@@ -1998,12 +2002,38 @@ async function loadCurrent(){
       }
       if (pick) merged[key] = pick;
     }
+    /* One failed fetch on the Pi leaves only the committed copy, which can be weeks
+       old. The 25 h buffer holds the last good reading, so use that if it is newer. */
+    const R = merged.recent;
+    const fill = (sec, keys) => {
+      if (!R || !Array.isArray(R.t) || !Array.isArray(R[keys[0]])) return;
+      for (let i = R.t.length - 1; i >= 0; i--){
+        if (!isNum(R[keys[0]][i])) continue;
+        if (!merged[sec] || !merged[sec].ok || (merged[sec].time || 0) < R.t[i] - 900){
+          merged[sec] = { ok: true, time: R.t[i] };
+          for (const k of keys) merged[sec][k] = (R[k] || [])[i];
+        }
+        return;
+      }
+    };
+    fill("air", ["pm25", "pm10"]); fill("sky", ["clarity"]);
+
+    /* keep an air reading already topped up from the public feed if it is newer */
+    const had = CUR && CUR.air;
+    if (had && had.ok && !(merged.air && merged.air.ok && (merged.air.time || 0) >= (had.time || 0)))
+      merged.air = had;
     CUR = merged;
   }
+}
 
-  /* top up the air panel from the public feed if it is fresher */
+/* Top up the air panel from the public feed if it is fresher. That server can
+   take 30 s to answer, so nothing on the page may wait for it. */
+let TOPPING = false;
+async function topUpAir(){
+  if (TOPPING) return;
+  TOPPING = true;
   try {
-    const rows = await getJSON(SC_LIVE_URL, true);
+    const rows = await getJSON(SC_LIVE_URL, true, 45000);
     if (Array.isArray(rows) && rows.length){
       const row = rows[rows.length - 1];
       const v = {};
@@ -2012,13 +2042,80 @@ async function loadCurrent(){
       if (!CUR) CUR = { generated: ts };
       if (!CUR.air || !CUR.air.ok || ts > (CUR.air.time || 0))
         CUR.air = { ok: true, time: ts, pm25: v.P2, pm10: v.P1 };
+      renderHero();
     }
   } catch (e) { /* public feed is a bonus, never fatal */ }
+  finally { TOPPING = false; }
+}
+
+/* The day in words. Built only from readings the tiles already show. A sensor
+   silent for over three hours is left out rather than described as current. */
+const TEMP_WORDS = [[10, "cold"], [15, "cool"], [21, "mild"], [27, "warm"], [33, "hot"], [Infinity, "very hot"]];
+const WIND_WORDS = ["no wind", "almost no wind", "a light breeze", "a gentle breeze", "a moderate breeze",
+  "a fresh breeze", "a strong breeze", "near gale winds", "gale force winds", "strong gale winds",
+  "storm force winds", "violent storm winds", "hurricane force winds"];
+
+function todayText(s){
+  const out = [];
+  if (isNum(s.temp)){
+    const rain = rainClass(s.rainRate), clear = isNum(s.clear) ? s.clear : 70, over = isNum(s.over) ? s.over : 35;
+    const sky = rain ? rain.name : !isNum(s.clarity) ? null
+      : s.clarity >= clear ? "Clear" : s.clarity > over ? "Partly cloudy" : "Overcast";
+    const feel = TEMP_WORDS.find(x => s.temp < x[0])[1];
+    const b = beaufort(s.wind);
+    const line = (sky ? sky + " and " : "") + feel + ` at ${s.temp.toFixed(1)} °C` + (b ? ` with ${WIND_WORDS[b.f]}` : "");
+    out.push(line[0].toUpperCase() + line.slice(1) + ".");
+    if (isNum(s.rainToday)) out.push(s.rainToday > 0
+      ? `${s.rainToday.toFixed(1)} mm of rain so far today` + (!rain && s.lastRain ? `, the last at ${s.lastRain}` : "") + "."
+      : rain ? "The rain has just started." : "No rain so far today.");
+  } else out.push("No recent weather reading.");
+
+  /* The WHO guidelines are 24-hour means, so only a mean is judged by them. */
+  const pm = [["PM₂.₅", s.pm25, s.pm25Mean, 15], ["PM₁₀", s.pm10, s.pm10Mean, 45]].filter(x => isNum(x[1]));
+  if (pm.length){
+    const names = a => a.map(x => x[0]).join(" and "), be = a => a.length > 1 ? "are" : "is";
+    const above = pm.filter(x => isNum(x[2]) && x[2] > x[3]), high = pm.filter(x => x[1] > x[3]);
+    if (above.length) out.push(`${names(above)} ${be(above)} above the WHO 24-hour guideline.`);
+    else if (high.length) out.push(`${names(high)} ${be(high)} high right now.`);
+    else if (pm.length === 2 && pm.every(x => isNum(x[2])))
+      out.push("The air is clean, with fine and coarse particles within the WHO 24-hour guidelines.");
+    else out.push("Particle levels are low right now.");
+  }
+  return out.join(" ");
+}
+
+/* Mean over the last day with every hour weighted alike. The series mixes hourly
+   and 10-minute points. Needs 18 hours, or it is not a daily mean. */
+function dayMean(key){
+  const h = new Map();
+  for (const [t, v] of series(key)){ const k = Math.floor(t / 3600); h.has(k) ? h.get(k).push(v) : h.set(k, [v]); }
+  if (h.size < 18) return null;
+  let sum = 0;
+  for (const v of h.values()) sum += v.reduce((a, b) => a + b, 0) / v.length;
+  return sum / h.size;
+}
+
+function renderToday(){
+  const now = Date.now() / 1000;
+  const fresh = k => { const x = CUR && CUR[k]; return x && x.ok && isNum(x.time) && now - x.time < 3 * 3600 ? x : {}; };
+  const w = fresh("weather"), a = fresh("air"), y = fresh("sky");
+  const th = (HIST && HIST.sky && HIST.sky.thresholds) || {};
+  const last = isNum(w.time) && lastRain(), m = /^today (\d\d:\d\d)$/.exec(last || "");
+  $("#today-line").textContent = todayText({
+    temp: w.temp, wind: w.wind, rainRate: w.rain_rate,
+    rainToday: isNum(w.time) && w.time >= localMidnight(now) ? w.rain_today : null, lastRain: m && m[1],
+    clarity: y.clarity, clear: th.clarity_clear, over: th.clarity_overcast,
+    pm25: a.pm25, pm10: a.pm10, pm25Mean: dayMean("pm25"), pm10Mean: dayMean("pm10") });
+}
+
+function renderHero(){
+  renderToday(); renderNow(); renderAQ(); renderFreshness(); enhanceTiles();
 }
 
 async function refreshHero(){
   try { await loadCurrent(); } catch (e) { /* keep whatever we had */ }
-  renderNow(); renderAQ(); renderFreshness(); enhanceTiles();
+  renderHero();
+  topUpAir();   /* not awaited on purpose */
 }
 
 function drawAll(){
