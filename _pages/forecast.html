@@ -9343,7 +9343,8 @@ $('tabs').onclick = (e) => {
   // Neither map tab names a domain of its own: each opens whichever of its own
   // frames the reader was last on.
   const dom = b.dataset.synoptic ? state.synoptic : state.surface;
-  const go = () => showView('map');
+  // Pressing a map tab always means the present, whatever frame it was left on.
+  const go = () => { seekTo(Date.now()); showView('map'); };
   if (dom === state.domain) go();
   else switchDomain(dom).then(go);
 };
@@ -9547,7 +9548,16 @@ function applyHash() {
     if (!D.shading.includes(field)) { /* product not offered here; keep default */ }
     else { state.field = field; buildFieldButtons(); drawColorbar(); syncDesc(); }
     // 'p' marks a past frame: #t2m/malta/p018 is eighteen hours before the run.
-    if (hourText !== undefined) seekToHour(Number(hourText) * (hourSign === 'p' ? -1 : 1));
+    /* A frame is honoured when a link is opened, not on a reload, where the hour
+       is only where the slider last stood. The earliest frame is never honoured:
+       a bug wrote it into the address bar of every visitor in December 2026. */
+    const hour = Number(hourText) * (hourSign === 'p' ? -1 : 1);
+    const nav = performance.getEntriesByType('navigation')[0];
+    if (hourText !== undefined && !(nav && nav.type === 'reload') && hour > SRC.steps[0]) {
+      seekToHour(hour);
+    } else {
+      seekTo(Date.now());
+    }
     showView('map');
     drawAll();
     syncTime();
