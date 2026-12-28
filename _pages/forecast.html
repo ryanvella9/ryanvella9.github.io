@@ -4705,6 +4705,19 @@ function nowIndex() {
   return indexAtHour(h);
 }
 
+/* Is the loop standing at the present, or as near to it as it reaches? True as
+   well when a stale payload ends before now and the frame is held at its end. */
+function atNow() {
+  const at = (tf) => (NT < 2 ? 0 : validAt(tf).hours);
+  return Math.abs(at(state.tf) - at(indexAtHour(hoursAt(Date.now())))) <= 0.5;
+}
+
+/* The time to carry into another source. A frame held at the present means
+   "now", not the clock time it shows: with ICON-EU stuck on 3 December, every
+   visit carried 8 December into the Europe charts and opened them on their
+   earliest frame. */
+const carriedTime = () => (atNow() ? Date.now() : currentValid());
+
 function afterSourceChange(keepValid) {
   pressGroup('domains', 'domain', state.domain);
   pressGroup('models', 'model', state.model);
@@ -4723,7 +4736,7 @@ function afterSourceChange(keepValid) {
 
 function switchDomain(key) {
   if (key === state.domain) return Promise.resolve();
-  const when = currentValid();
+  const when = carriedTime();
   const model = modelFor(key);
   const go = () => {
     registerLoaded(key, model);
@@ -4809,7 +4822,7 @@ function switchModel(key) {
     return Promise.reject(new Error(`${key} does not cover ${state.domain}`));
   }
   const btn = [...$('models').children].find((b) => b.dataset.model === key);
-  const when = currentValid();
+  const when = carriedTime();
   const label = MODELS[key].label;
   if (btn) { btn.disabled = true; btn.textContent = label + ' …'; }
   return ensureSource(state.domain, key).then(() => {
@@ -9397,7 +9410,9 @@ function syncHash() {
     const hours = Math.round(validAt(state.tf).hours);
     const model = state.model === modelFor(state.domain) ? '' : `/${MODEL_SLUG[state.model]}`;
     const h = Math.round(hours);
-    const tag = h < 0 ? `p${String(-h).padStart(3, '0')}` : `f${String(h).padStart(3, '0')}`;
+    // No frame in the link while at the present, so a reload or a bookmark opens
+    // on now rather than on the hour it was saved.
+    const tag = atNow() ? '' : h < 0 ? `p${String(-h).padStart(3, '0')}` : `f${String(h).padStart(3, '0')}`;
     hash = `#${FIELD_SPECS[state.field].slug}/${state.domain}${model}${tag ? '/' + tag : ''}`;
   }
   if (location.hash !== hash) {
