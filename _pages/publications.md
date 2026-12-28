@@ -11,6 +11,30 @@ author_profile: true
 <ul class="publist">
 <li class="publication">
 <div class="pub-body">
+<h3 class="pub-title"><a href="https://acp.copernicus.org/articles/26/18217/2026/">Global atmospheric aerosol distributions and chemical composition from the Earth&rsquo;s surface to the stratosphere</a></h3>
+<p class="pub-authors">Kohl, M., Br&uuml;hl, C., Tost, H., Xenofontos, C., Christoudias, T., Gromov, S., Appel, O., Borrmann, S., Bourassa, A., Campuzano-Jost, P., Cheng, Y., Eppers, O., Froyd, K. D., Holanda, B. A., Jimenez, J. L., J&ouml;ckel, P., Joppe, P., Kaiser, K., Katich, J. M., Klingm&uuml;ller, K., K&ouml;llner, F., Kupc, A., Martin, A., P&ouml;hlker, C., P&ouml;hlker, M. L., P&ouml;schl, U., Rieger, L., Ruhl, S., Schill, G. P., Schneider, J., Schulz, C., Schwarz, J. P., Tsimpidi, A. P., <strong>Vella, R.</strong>, Williamson, C. J., Yang, Y., Zawada, D., Lelieveld, J. and Pozzer, A.</p>
+<p class="pub-venue">Atmospheric Chemistry and Physics, 26, 18217&ndash;18260, 2026.</p>
+</div>
+</li>
+
+<li class="publication">
+<div class="pub-body">
+<h3 class="pub-title"><a href="https://www.science.org/doi/abs/10.1126/sciadv.aei7816">Atmospheric nanochar: A distinct form of brown and black carbon</a></h3>
+<p class="pub-authors">Corbin, J. C., Mehri, R., Ranjbar, K., Tay, L.-L., Moallemi, A., Sapkota, N., <strong>Vella, R.</strong>, Lohmann, U., Cui, K., Al-Jabiri, M. H., Lee, A. K. Y., Abbatt, J. P. D. and Sipkens, T. A.</p>
+<p class="pub-venue">Science Advances, 12, eaei7816, 2026.</p>
+</div>
+</li>
+
+<li class="publication">
+<div class="pub-body">
+<h3 class="pub-title"><a href="https://egusphere.copernicus.org/preprints/2026/egusphere-2026-7370/">Estimation of secondary organic aerosol from biomass burning using observations of formaldehyde, nitrogen dioxide and aerosol optical depth</a></h3>
+<p class="pub-authors">Rom&aacute;n de Miguel, F., Croft, B., Gon&ccedil;alves Ageitos, M., Marangio, F., Pierce, J. R., Rijsdijk, P., Tsimpidi, A., van Noije, T., <strong>Vella, R.</strong>, Zhong, Q. and Schutgens, N.</p>
+<p class="pub-venue">EGUsphere [preprint], 2026. Under review at Atmospheric Chemistry and Physics.</p>
+</div>
+</li>
+
+<li class="publication">
+<div class="pub-body">
 <h3 class="pub-title"><a href="https://egusphere.copernicus.org/preprints/2026/egusphere-2026-6438/">On the direct radiative impact of upper tropospheric aerosol particles</a></h3>
 <p class="pub-authors">Tost, H., Kohl, M., Menken, J. M., N&uuml;tzel, M., Stecher, L., Taraborrelli, D. and <strong>Vella, R.</strong></p>
 <p class="pub-venue">EGUsphere [preprint], 2026. Under review at Atmospheric Chemistry and Physics.</p>
@@ -45,14 +69,6 @@ author_profile: true
 <div class="pub-body">
 <h3 class="pub-title"><a href="https://egusphere.copernicus.org/preprints/2026/egusphere-2026-4020/">Oxidation mechanisms for volatile methylated sulfur compounds and the major contribution of methanesulfonic acid to Southern Ocean aerosol particles</a></h3>
 <p class="pub-authors">Ruhl, S., Kohl, M., Baalbaki, R., Xenofontos, C., <strong>Vella, R.</strong>, Gromov, S., He, X.-C., Shen, J., Alfaouri, D., Atabakhsh, S., Dada, L., DeVivo, J., Duplissy, J., El Haddad, I., Harder, H., Jokinen, T., Junninen, H., Kanawade, V. P., Sebastian, M. K., Klebach, H., Kulmala, M., Kunkler, F., Lelieveld, J., Lehtipalo, K., Lietzke, C. J., Liu, L., Mauldin, R., Mentler, B., M&ouml;hler, O., Pet&auml;j&auml;, T., Russell, D. M., Simon, M., Thakur, R. C., Yu, W., Zhang, J., Zheng, Z., Kirkby, J., Tost, H., Christoudias, T., Sander, R. and Pozzer, A.</p>
-<p class="pub-venue">EGUsphere [preprint], 2026. Under review.</p>
-</div>
-</li>
-
-<li class="publication">
-<div class="pub-body">
-<h3 class="pub-title"><a href="https://egusphere.copernicus.org/preprints/2026/egusphere-2026-3649/">Global atmospheric aerosol distributions and composition from the Earth&rsquo;s surface to the stratosphere</a></h3>
-<p class="pub-authors">Kohl, M., Br&uuml;hl, C., Tost, H., Xenofontos, C., Christoudias, T., Gromov, S., Appel, O., Borrmann, S., Bourassa, A., Campuzano-Jost, P., Cheng, Y., Eppers, O., Froyd, K. D., Holanda, B. A., Jimenez, J. L., J&ouml;ckel, P., Joppe, P., Kaiser, K., Katich, J. M., Klingm&uuml;ller, K., K&ouml;llner, F., Kupc, A., Martin, A., P&ouml;hlker, C., P&ouml;hlker, M. L., P&ouml;schl, U., Rieger, L., Ruhl, S., Schill, G. P., Schneider, J., Schulz, C., Schwarz, J. P., Tsimpidi, A. P., <strong>Vella, R.</strong>, Williamson, C. J., Yang, Y., Zawada, D., Lelieveld, J. and Pozzer, A.</p>
 <p class="pub-venue">EGUsphere [preprint], 2026. Under review.</p>
 </div>
 </li>
