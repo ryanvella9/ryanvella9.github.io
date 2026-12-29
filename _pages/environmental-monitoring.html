@@ -123,6 +123,22 @@ h1{margin:0;font-size:clamp(34px,5vw,var(--t-2xl));line-height:1.05;letter-spaci
 /* the day in words, above the tiles */
 .today-line{margin:0 0 18px;max-width:820px;min-height:3.1em;font-size:18px;line-height:1.55;color:var(--ink-2)}
 
+/* tonight's stargazing */
+.grid2 > .card .cap{flex:none}
+.tonight{border:1px solid var(--hairline);border-radius:var(--r);padding:20px;margin-bottom:16px;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px 32px;align-items:center}
+.tonight[hidden]{display:none}
+.tonight h3{margin:0;font-size:var(--t-md);font-weight:600}
+.tn-verdict{margin:6px 0 4px;font-size:var(--t-lg);font-weight:600}
+.tonight p{margin:0;font-size:15px;color:var(--ink-2)}
+.tonight .tn-src{margin-top:8px;font-size:var(--t-xs);color:var(--ink-3)}
+.tn-row{display:grid;grid-template-columns:52px 1fr;align-items:center;font-size:var(--t-xs);color:var(--ink-3);margin-bottom:6px}
+.tn-track{position:relative;height:18px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.tn-track i{position:absolute;top:0;bottom:0}
+.tn-track .tn-now{width:2px;margin-left:-1px;background:var(--ink)}
+.tn-axis{position:relative;height:16px}
+.tn-axis span{position:absolute;transform:translateX(-50%);font-variant-numeric:tabular-nums}
+
 /* live toolbar beside the "Right now" kicker */
 .now-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;flex-wrap:wrap}
 .now-head .kicker{margin:0}
@@ -368,6 +384,7 @@ footer.site a{color:var(--ink-2)}
       <div><h2 id="sky-h">Clouds &amp; night sky</h2><p class="sub">TESS-W sky photometer and the station's solar sensor</p></div>
       <span class="meta" id="meta-sky"></span>
     </div>
+    <div class="tonight" id="tonight" hidden></div>
     <div class="grid2">
       <figure class="card"><h3>Sky clarity</h3><p class="cap">% of a cloudless sky · 100% clear, 0% overcast</p>
         <div class="plot" id="p-cloud"></div>
@@ -387,6 +404,10 @@ footer.site a{color:var(--ink-2)}
       </figure>
       <figure class="card"><h3>Night sky brightness</h3><p class="cap">mag/arcsec², higher is darker · nightly median, middle 50%, range</p>
         <div class="plot" id="p-nsb"></div>
+      </figure>
+      <figure class="card"><h3>True sky darkness</h3><p class="cap">mag/arcsec² · clear, moonless hours only, by night</p>
+        <div class="plot" id="p-dark"></div>
+        <p class="accum" id="dark-note"></p>
       </figure>
     </div>
     <div class="explain">
@@ -601,7 +622,7 @@ function makePlot(host, opts){
     const tx = el("text", { x: pad.l - 8, y: y + 4, "text-anchor": "end",
       fill: css("--ink-3"), "font-size": 11 });
     tx.setAttribute("class", "ax");
-    tx.textContent = fmtTick(v);
+    tx.textContent = isNum(o.tickDp) ? v.toFixed(o.tickDp) : fmtTick(v);
     gGrid.appendChild(tx);
   }
   /* No rotated axis title: the unit is in each chart's caption, and a
@@ -618,7 +639,7 @@ function makePlot(host, opts){
   /* Alternate days are shaded rather than split by dashed rules: the eye
      finds "Tuesday" as a column, and the plot loses a set of lines. Parity
      comes from the date itself, so every chart shades the same days. */
-  for (let t = localMidnight(t0); t < t1; t += 86400){
+  for (let t = localMidnight(t0); !o.monthTicks && t < t1; t += 86400){
     if (Math.round((t + tzOffset(t)) / 86400) % 2) continue;
     const a = Math.max(t, t0), b = Math.min(t + 86400, t1);
     svg.insertBefore(el("rect", { x: X(a), y: pad.t, width: Math.max(0, X(b) - X(a)),
@@ -643,11 +664,12 @@ function makePlot(host, opts){
   for (let t = localMidnight(t0); !o.hourTicks && t <= t1; t += 86400){
     const mid = t + 43200;
     if (mid < t0 || mid > t1) continue;
+    if (o.monthTicks && !["01", "15"].includes(fmtDay(mid).slice(0, 2))) continue;
     labelDays.push(t);
     const tx = el("text", { x: X(mid), y: H - 8, "text-anchor": "middle",
       fill: css("--ink-3"), "font-size": 11 });
     tx.setAttribute("class", "ax");
-    tx.textContent = dayLabel(mid);
+    tx.textContent = o.monthTicks ? fmtDay(mid).replace(/^0/, "") : dayLabel(mid);
     gDay.appendChild(tx);
   }
 
@@ -746,7 +768,7 @@ const fmtTick = v => Math.abs(v) >= 100 ? v.toFixed(0)
                    : Number.isInteger(v) ? v.toFixed(0) : v.toFixed(1);
 
 /* -------------------------------------------------------- hover engine */
-function attachHover(host, plot, series, fmt){
+function attachHover(host, plot, series, fmt, when = fmtFull){
   const tip = document.createElement("div");
   tip.className = "tip"; host.appendChild(tip);
   const cross = el("line", { y1: plot.pad.t, y2: plot.pad.t + plot.ih,
@@ -781,7 +803,7 @@ function attachHover(host, plot, series, fmt){
     cross.setAttribute("x1", plot.X(anchor[0]));
     cross.setAttribute("x2", plot.X(anchor[0]));
     cross.setAttribute("opacity", .8);
-    tip.innerHTML = `<div class="t-when mono">${fmtFull(anchor[0])}</div>` + rows.join("");
+    tip.innerHTML = `<div class="t-when mono">${when(anchor[0])}</div>` + rows.join("");
     tip.style.opacity = 1;
     const hostW = host.clientWidth;
     const left = clamp(plot.X(anchor[0]) / plot.W * hostW + 12, 4, hostW - tip.offsetWidth - 4);
@@ -1871,6 +1893,190 @@ function drawSky(){
 
   /* ---- night sky brightness box plots ---- */
   drawNSB(s, th);
+  drawDark(s.dark);
+}
+
+/* One point per night, from hours that were clear, moonless and fully dark
+   (see build_dark in export_sensors.py). Bars span the middle half. */
+function drawDark(d){
+  const host = $("#p-dark"), note = $("#dark-note");
+  note.textContent = "";
+  if (!d || !d.nights || !d.nights.length) return noData(host, "No clear, moonless nights recorded yet");
+  const pts = d.nights.map(n => [dayKeyTs(n.date) + 43200, n.med]);
+  const p = makePlot(host, { domain: [d.start, d.end], monthTicks: true, tickDp: 1,
+    extent: d.nights.flatMap(n => [n.q1, n.q3]) });
+  p.add(el("line", { x1: p.pad.l, x2: p.W - p.pad.r, y1: p.Y(d.med), y2: p.Y(d.med),
+    stroke: css("--ink-3"), "stroke-width": 1.2, "stroke-dasharray": "5 4" }));
+  d.nights.forEach((n, i) => {
+    const x = p.X(pts[i][0]);
+    p.add(el("line", { x1: x, x2: x, y1: p.Y(n.q3), y2: p.Y(n.q1),
+      stroke: css("--nsb-dark"), "stroke-width": 3, "stroke-linecap": "round", opacity: .25 }));
+    p.add(el("circle", { cx: x, cy: p.Y(n.med), r: 3, fill: css("--nsb-dark") }));
+  });
+  attachHover(host, p, [{ name: "Night median", colour: css("--nsb-dark"), pts }],
+              v => v.toFixed(2), t => "Night of " + fmtDay(t));
+  const g = d.late_gain;
+  note.innerHTML = `Median <b class="mono">${d.med.toFixed(1)}</b>`
+    + (g && g.mag >= 0.1 ? ` · <b class="mono">${g.mag.toFixed(1)}</b> darker after 02:00` : "");
+}
+
+/* =====================================================================
+   Tonight's stargazing. Cloud comes from the site's own Malta forecast, the
+   moon and the darkness from geometry. Hours count only while the sun is more
+   than 18 degrees down.
+   ===================================================================== */
+const MGRAM_URL = "/malta-forecast-charts/meteogram_icon2i.js";
+const MGRAM_MAX_AGE = 36 * 3600;
+let MG = null, MG_AT = 0;
+
+/* Elevation of the moon in degrees, same series as moon_elevation in
+   export_sensors.py. Within 0.35 deg of PyEphem. */
+function moonElevation(ts){
+  const rad = Math.PI / 180, n = ts / 86400 + 2440587.5 - 2451545.0, T = n / 36525;
+  const s = (a, b) => Math.sin((a + b * T) * rad), c = (a, b) => Math.cos((a + b * T) * rad);
+  const lam = rad * (218.32 + 481267.881 * T + 6.29 * s(135.0, 477198.87) - 1.27 * s(259.3, -413335.36)
+    + 0.66 * s(235.7, 890534.22) + 0.21 * s(269.9, 954397.74) - 0.19 * s(357.5, 35999.05) - 0.11 * s(186.5, 966404.03));
+  const bet = rad * (5.13 * s(93.3, 483202.02) + 0.28 * s(228.2, 960400.89) - 0.28 * s(318.3, 6003.15) - 0.17 * s(217.6, -407332.21));
+  const par = 0.9508 + 0.0518 * c(135.0, 477198.87) + 0.0095 * c(259.3, -413335.36) + 0.0078 * c(235.7, 890534.22);
+  const eps = (23.439 - 0.0000004 * n) * rad;
+  const x = Math.cos(bet) * Math.cos(lam);
+  const y = Math.cos(eps) * Math.cos(bet) * Math.sin(lam) - Math.sin(eps) * Math.sin(bet);
+  const z = Math.sin(eps) * Math.cos(bet) * Math.sin(lam) + Math.cos(eps) * Math.sin(bet);
+  const lst = mod(18.697374558 + 24.06570982441908 * n, 24) * 15 + LON;
+  const H = lst * rad - Math.atan2(y, x), phi = LAT * rad, dec = Math.asin(z);
+  const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
+  return alt / rad - par * Math.cos(alt);
+}
+
+/* Forecast value at ts, from the step whose span covers it. */
+function mgAt(mg, key, ts){
+  if (!mg || !Array.isArray(mg[key])) return null;
+  const h = (ts - Date.parse(mg.init) / 1000) / 3600;
+  let best = null, bd = Infinity;
+  mg.steps.forEach((x, i) => { const d = Math.abs(x - h); if (d < bd){ bd = d; best = i; } });
+  return best != null && bd <= Math.max(0.5, (mg.span[best] || 1) / 2) && isNum(mg[key][best]) ? mg[key][best] : null;
+}
+
+function tonightPlan(now, mg){
+  const DARK = -18 * Math.PI / 180, STEP = 600;
+  const night = ts => {
+    const set = sunTimes(ts).set, rise = sunTimes(ts + DAY_S).rise;
+    if (!set || !rise) return null;
+    let from = null, to = null;
+    for (let t = set; t <= rise; t += STEP / 2) if (sunAltitude(t) < DARK){ if (from == null) from = t; to = t; }
+    return from == null ? null : { set, rise, from, to };
+  };
+  /* before dawn, "tonight" is still the night that began yesterday */
+  let N = night(now - DAY_S);
+  if (!N || now >= N.to - 1800) N = night(now);
+  if (!N) return null;
+  const init = mg ? Date.parse(mg.init) / 1000 : NaN;
+  const useable = isNum(init) && now - init < MGRAM_MAX_AGE;
+  const slots = [];
+  for (let t = N.set; t < N.rise; t += STEP){
+    const m = t + STEP / 2, cloud = useable ? mgAt(mg, "cloud", m) : null;
+    slots.push({ t, end: Math.min(t + STEP, N.rise), cloud, moon: moonElevation(m) > 0,
+      dark: m >= N.from && m <= N.to, open: t + STEP > now });
+  }
+  const run = ok => {                                 /* longest unbroken stretch */
+    let best = null, cur = null;
+    for (const x of slots){
+      if (x.open && x.dark && ok(x)){ cur = cur || { a: Math.max(x.t, now), b: 0 }; cur.b = x.end;
+        if (!best || cur.b - cur.a > best.b - best.a) best = cur; }
+      else cur = null;
+    }
+    return best && best.b - best.a >= 3600 ? { a: best.a, b: best.b } : null;
+  };
+  const illum = moonPhase((N.from + N.to) / 2).illum, faint = illum < 0.15;
+  const left = slots.filter(x => x.open && x.dark);
+  const known = left.filter(x => isNum(x.cloud)).length >= left.length * 0.8 && left.length > 0;
+  let level = null, win = null;
+  if (known){
+    if ((win = run(x => x.cloud <= 30 && (faint || !x.moon)))) level = "good";
+    else if ((win = run(x => x.cloud <= 30))) level = "moonlit";
+    else if ((win = run(x => x.cloud < 65))) level = "patchy";
+    else level = "cloudy";
+  }
+  let dew = false;
+  if (win) for (let t = win.a; t <= win.b; t += 1800){
+    const a = mgAt(mg, "temp", t), b = mgAt(mg, "dew", t);
+    if (isNum(a) && isNum(b) && a - b < 2) dew = true;
+  }
+  /* first time the moon crosses the horizon from here on, within the night */
+  let moon = null;
+  const s0 = Math.max(now, N.set);
+  for (let t = s0; t + 300 <= N.rise && !moon; t += 300){
+    const a = moonElevation(t) > 0, b = moonElevation(t + 300) > 0;
+    if (a !== b) moon = { t: t + 300, rises: b };
+  }
+  return { ...N, now, late: now > N.from, slots, level, win, dew, illum, moon, moonUp: moonElevation(s0) > 0, init: useable ? init : null };
+}
+
+function tonightText(P){
+  const about = t => fmtTime(Math.round(t / 900) * 900);        /* quarter hours: it is a forecast */
+  const span = P.win ? `${P.late && P.win.a < P.now + 900 ? "now" : "about " + about(P.win.a)} to ${about(P.win.b)}` : "";
+  const head = { good: ["Good", "good"], moonlit: ["Fair, but moonlit", "moderate"],
+    patchy: ["Fair, with patchy cloud", "moderate"], cloudy: ["Poor, too cloudy", "poor"] }[P.level]
+    || ["No current cloud forecast", null];
+  const out = [];
+  if (P.level === "good") out.push(`Clear and dark from ${span}.`);
+  if (P.level === "moonlit") out.push(`Clear from ${span}, with the moon up. Best for the moon, planets and bright stars.`);
+  if (P.level === "patchy") out.push(`Broken cloud from ${span}.`);
+  if (P.level === "cloudy") out.push("No clear hour is forecast before dawn.");
+  if (!P.level) out.push(`Fully dark from about ${about(P.from)} to ${about(P.to)}.`);
+  const pc = Math.round(P.illum * 100);
+  out.push(P.moon ? `The moon, ${pc} % lit, ${P.moon.rises ? "rises" : "sets"} at about ${about(P.moon.t)}.`
+    : `The moon, ${pc} % lit, is ${P.moonUp ? "up" : "down"} ${P.late ? "until dawn" : "all night"}.`);
+  if (P.dew) out.push("Dew is likely on lenses and mirrors.");
+  return { head, body: out.join(" ") };
+}
+
+function renderTonight(){
+  const box = $("#tonight"), now = Date.now() / 1000, P = tonightPlan(now, MG);
+  if (!P){ box.hidden = true; return; }
+  const T = tonightText(P), total = P.rise - P.set, at = t => ((t - P.set) / total * 100).toFixed(2) + "%";
+  const bars = (key, colour) => {                     /* merge equal neighbours */
+    const out = [];
+    for (const x of P.slots){ const c = colour(x), l = out[out.length - 1];
+      if (l && l.c === c) l.b = x.end; else out.push({ a: x.t, b: x.end, c }); }
+    return out.filter(x => x.c).map(x =>
+      `<i style="left:${at(x.a)};width:${((x.b - x.a) / total * 100 + .05).toFixed(2)}%;background:${x.c}"></i>`).join("");
+  };
+  const mark = now > P.set && now < P.rise ? `<i class="tn-now" style="left:${at(now)}"></i>` : "";
+  const row = (name, html) => `<div class="tn-row"><span>${name}</span><div class="tn-track">${html}${mark}</div></div>`;
+  const ticks = [];
+  for (let t = localMidnight(P.set); t < P.rise; t += 3 * 3600)
+    if (t > P.set + 1200 && t < P.rise - 1200) ticks.push(`<span style="left:${at(t)}">${fmtTime(t)}</span>`);
+  const sky = CUR && CUR.sky && CUR.sky.ok && now - CUR.sky.time < 3600 && sunAltitude(now) < -0.2 ? CUR.sky : null;
+  const th = (HIST && HIST.sky && HIST.sky.thresholds) || {};
+  const seen = sky && isNum(sky.clarity) ? (sky.clarity >= (th.clarity_clear || 70) ? "clear"
+    : sky.clarity > (th.clarity_overcast || 35) ? "partly cloudy" : "overcast") : null;
+  box.innerHTML = `<div><h3>Tonight's stargazing</h3>
+      <div class="tn-verdict"${T.head[1] ? ` style="color:var(--${T.head[1]}-ink)"` : ""}>${T.head[0]}</div>
+      <p>${T.body}${seen ? ` The sky above the station is ${seen} now.` : ""}</p>
+      ${P.init ? `<p class="tn-src">Cloud from the ICON-2I forecast of ${fmtFull(P.init)}.</p>` : ""}</div>
+    <div role="img" aria-label="Forecast cloud, darkness and moon from sunset to sunrise">
+      ${P.init ? row("Cloud", bars("cloud", x => !isNum(x.cloud) ? "" : x.cloud <= 30 ? "var(--band-clear)" : x.cloud < 65 ? "var(--band-mid)" : "var(--band-over)")) : ""}
+      ${row("Dark", bars("dark", x => x.dark ? "var(--nsb-dark)" : ""))}
+      ${row("Moon", bars("moon", x => x.moon ? "var(--moon)" : ""))}
+      <div class="tn-row"><span></span><div class="tn-axis mono">${ticks.join("")}</div></div>
+      ${P.init ? `<div class="legend"><span><i style="background:var(--band-clear)"></i>Clear</span>
+        <span><i style="background:var(--band-mid)"></i>Patchy</span><span><i style="background:var(--band-over)"></i>Cloudy</span></div>` : ""}
+    </div>`;
+  box.hidden = false;
+}
+
+/* The forecast is a script that sets window.MGRAM; only its JSON is read. */
+async function loadTonight(){
+  if (Date.now() - MG_AT < 30 * 60 * 1000) return;
+  MG_AT = Date.now();
+  try {
+    const r = await fetch(MGRAM_URL, { cache: "no-cache", signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const x = await r.text();
+    MG = JSON.parse(x.slice(x.indexOf("{"), x.lastIndexOf("}") + 1));
+  } catch (e) { /* the moon and the darkness still show */ }
+  renderTonight();
 }
 
 function drawNSB(s, th){
@@ -2109,13 +2315,14 @@ function renderToday(){
 }
 
 function renderHero(){
-  renderToday(); renderNow(); renderAQ(); renderFreshness(); enhanceTiles();
+  renderToday(); renderTonight(); renderNow(); renderAQ(); renderFreshness(); enhanceTiles();
 }
 
 async function refreshHero(){
   try { await loadCurrent(); } catch (e) { /* keep whatever we had */ }
   renderHero();
   topUpAir();   /* not awaited on purpose */
+  loadTonight();
 }
 
 function drawAll(){
@@ -2132,7 +2339,8 @@ function setNote(){
      put it in the Bortle 8–9 range, where the Milky Way is invisible to the unaided eye and only the
      brighter stars and planets show through. Cloud reflects town light back down and makes the sky
      measurably brighter, and moonlight raises the whole baseline, so each night's spread mixes dark
-     clear hours with brighter cloudy or moonlit ones.`;
+     clear hours with brighter cloudy or moonlit ones. The true darkness chart removes both, so what
+     is left is the glow of the towns around the station.`;
   const gen = HIST && HIST.generated;
   $("#foot-txt").innerHTML =
     `Weather from a Froggit WH3000 via the Ecowitt API · particulates from an SDS011 on
