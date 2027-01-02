@@ -2269,11 +2269,11 @@ function todayText(s){
       : s.clarity >= clear ? "Clear" : s.clarity > over ? "Partly cloudy" : "Overcast";
     const feel = TEMP_WORDS.find(x => s.temp < x[0])[1];
     const b = beaufort(s.wind);
-    const line = (sky ? sky + " and " : "") + feel + ` at ${s.temp.toFixed(1)} °C` + (b ? ` with ${WIND_WORDS[b.f]}` : "");
+    const line = (sky ? sky + " and " : "") + feel + `, ${s.temp.toFixed(1)} °C` + (b ? ` with ${WIND_WORDS[b.f]}` : "");
     out.push(line[0].toUpperCase() + line.slice(1) + ".");
     if (isNum(s.rainToday)) out.push(s.rainToday > 0
       ? `${s.rainToday.toFixed(1)} mm of rain so far today` + (!rain && s.lastRain ? `, the last at ${s.lastRain}` : "") + "."
-      : rain ? "The rain has just started." : "No rain so far today.");
+      : rain ? "The rain has just started." : "Dry so far today.");
   } else out.push("No recent weather reading.");
 
   /* The WHO guidelines are 24-hour means, so only a mean is judged by them. */
@@ -2281,10 +2281,10 @@ function todayText(s){
   if (pm.length){
     const names = a => a.map(x => x[0]).join(" and "), be = a => a.length > 1 ? "are" : "is";
     const above = pm.filter(x => isNum(x[2]) && x[2] > x[3]), high = pm.filter(x => x[1] > x[3]);
-    if (above.length) out.push(`${names(above)} ${be(above)} above the WHO 24-hour guideline.`);
+    if (above.length) out.push(`Air quality is reduced, with ${names(above)} above the daily guideline limit${above.length > 1 ? "s" : ""}.`);
     else if (high.length) out.push(`${names(high)} ${be(high)} high right now.`);
     else if (pm.length === 2 && pm.every(x => isNum(x[2])))
-      out.push("The air is clean, with fine and coarse particles within the WHO 24-hour guidelines.");
+      out.push("Air quality is good, with fine and coarse particles below the daily guideline limits.");
     else out.push("Particle levels are low right now.");
   }
   return out.join(" ");
