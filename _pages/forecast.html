@@ -5370,8 +5370,25 @@ function frameCaption() {
   return {
     big: fmtLocal.format(date),
     small: fmtDay.format(date),
-    right: `${fmtUTC.format(date)} UTC · ${frameLabel(hours)}`,
+    right: frameLabel(hours),
   };
+}
+
+/* Text that holds still from frame to frame: every digit takes the width of the
+   widest digit, a weekday that of the widest weekday, and the P or F of a lead
+   time that of the wider letter. Returns the x it
+   ends at; with no y it only measures. */
+function steadyText(ctx, text, x, y) {
+  const wide = (list) => Math.max(...list.map((t) => ctx.measureText(t).width));
+  const cell = wide([...'0123456789']);
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  for (const part of text.match(/[A-Za-z]+|[^A-Za-z]/g) || []) {
+    const pw = ctx.measureText(part).width, digit = part >= '0' && part <= '9';
+    if (y !== undefined) ctx.fillText(part, digit ? x + (cell - pw) / 2 : x, y);
+    x += digit ? cell : days.includes(part) ? wide(days)
+      : part === 'P' || part === 'F' ? wide(['P', 'F']) : pw;
+  }
+  return x;
 }
 
 /* One exported image: the map and the flow as they are already drawn, scaled to
@@ -5402,22 +5419,22 @@ function composeFrame(ctx, w, h, mapH, opt = {}) {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = ink;
   ctx.font = `650 ${25 * s}px ui-sans-serif, system-ui, sans-serif`;
-  ctx.fillText(cap.big, 12 * s, 31 * s);
-  const tw = ctx.measureText(cap.big).width;
+  const bigEnd = steadyText(ctx, cap.big, 12 * s, 31 * s);
   ctx.font = `550 ${14 * s}px ui-sans-serif, system-ui, sans-serif`;
-  ctx.fillText(cap.small, 12 * s + tw + 9 * s, 31 * s);
+  steadyText(ctx, cap.small, bigEnd + 9 * s, 31 * s);
   ctx.font = `${12 * s}px ui-sans-serif, system-ui, sans-serif`;
   ctx.fillStyle = muted;
-  ctx.fillText(cap.right, w - ctx.measureText(cap.right).width - 12 * s, 30 * s);
-  // What the colours mean goes on the header's second line, not beside the bar:
-  // at 480 px the title and the credit were fighting for the same right-hand
-  // corner and overlapping.
   const specNow = LUTS[state.field];
-  // The Europe frame is not named: the map shows what it covers.
-  const sub = cap.sub || [MODELS[state.model].label,
-               isSynoptic(state.domain) ? null : DOMAIN_META[state.domain].label,
-               specNow ? specNow.title
-                 : D.vector ? 'vapour transport flow' : 'wind flow'].filter(Boolean).join(' · ');
+  const title = opt.cap ? '' : (specNow ? specNow.title
+    : D.vector ? 'vapour transport flow' : 'wind flow');
+  // In the middle, or as near it as the longest titles can get without
+  // reaching the date. A fixed limit, so the title cannot move with the date.
+  ctx.fillText(title, Math.max(184 * s, (w - ctx.measureText(title).width) / 2), 30 * s);
+  steadyText(ctx, cap.right, w - 12 * s - steadyText(ctx, cap.right, 0), 30 * s);
+  // The close-ups say which model and where on a second line. The Europe charts
+  // need neither: the map shows the one and the credit names the other.
+  const sub = cap.sub || [state.model === 'ifs' ? null : MODELS[state.model].label,
+    isSynoptic(state.domain) ? null : DOMAIN_META[state.domain].label].filter(Boolean).join(' · ');
   ctx.font = `${11 * s}px ui-sans-serif, system-ui, sans-serif`;
   ctx.fillText(sub, 12 * s, 43 * s);
 
