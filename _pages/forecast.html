@@ -706,9 +706,9 @@ title: "Weather"
       <div class="fields">
         <label>Width
           <select id="gif-width">
-            <option value="480">480 px</option>
-            <option value="640" selected>640 px</option>
             <option value="800">800 px</option>
+            <option value="1200">1200 px</option>
+            <option value="1600" selected>1600 px</option>
           </select>
         </label>
         <label>Frames
@@ -720,9 +720,9 @@ title: "Weather"
         </label>
         <label>Frame delay
           <select id="gif-delay">
-            <option value="80">80 ms — fast</option>
-            <option value="120" selected>120 ms</option>
-            <option value="200">200 ms — slow</option>
+            <option value="150">150 ms — fast</option>
+            <option value="300" selected>300 ms</option>
+            <option value="500">500 ms — slow</option>
           </select>
         </label>
       </div>
@@ -2720,6 +2720,7 @@ const RASTER_STEP_BANDED = 2;
    thing being looked at closely *is* the band edge. Null everywhere but inside
    the still export, which sets it to one raster sample per exported pixel. */
 let rasterStep = null;
+let exportGrid = null;   // set by makeGif, see drawRaster
 const off = document.createElement('canvas');
 const ctxO = off.getContext('2d');
 let imgData = null;
@@ -2853,6 +2854,24 @@ function drawRaster() {
   const cols = new Float32Array(ow);
   if (sep) for (let i = 0; i < ow; i++) cols[i] = lon2col(x2lon(((i + 0.5) / ow) * W));
 
+  /* An export draws the same frame at up to 1600 px a hundred times over, and
+     there the inverse is most of the cost. It never changes between steps, so
+     makeGif asks for it to be kept. */
+  let grid = null;
+  if (!sep && exportGrid) {
+    if (!exportGrid.col) {
+      exportGrid.col = new Float32Array(ow * oh);
+      exportGrid.row = new Float32Array(ow * oh);
+      for (let j = 0, n = 0; j < oh; j++) {
+        for (let i = 0; i < ow; i++, n++) {
+          const ll = lonlat(((i + 0.5) / ow) * W, ((j + 0.5) / oh) * H);
+          exportGrid.col[n] = lon2col(ll[0]); exportGrid.row[n] = lat2row(ll[1]);
+        }
+      }
+    }
+    if (exportGrid.col.length === ow * oh) grid = exportGrid;
+  }
+
   for (let j = 0; j < oh; j++) {
     const py = ((j + 0.5) / oh) * H;
     const rowSep = sep ? lat2row(y2lat(py)) : 0;
@@ -2860,6 +2879,8 @@ function drawRaster() {
       let col, row;
       if (sep) {
         col = cols[i]; row = rowSep;
+      } else if (grid) {
+        col = grid.col[j * ow + i]; row = grid.row[j * ow + i];
       } else {
         const ll = lonlat(((i + 0.5) / ow) * W, py);
         col = lon2col(ll[0]); row = lat2row(ll[1]);
@@ -5211,7 +5232,10 @@ function makeMapper(pal, used) {
 function lzw(minCodeSize, indices, sink) {
   const clear = 1 << minCodeSize, eoi = clear + 1;
   let next = eoi + 1, size = minCodeSize + 1;
-  let table = new Map();
+  // Open-addressed hash in typed arrays. A Map did this job at 640 px; at 1600
+  // there are six times the pixels and it was most of the export's run time.
+  const HN = 1 << 14, HM = HN - 1;
+  const keys = new Int32Array(HN).fill(-1), vals = new Int16Array(HN);
   let bitBuf = 0, bitCount = 0;
   const block = [];
   const flushBlock = () => {
@@ -5231,15 +5255,16 @@ function lzw(minCodeSize, indices, sink) {
   for (let i = 1; i < indices.length; i++) {
     const k = indices[i];
     const key = cur << 8 | k;
-    const found = table.get(key);
-    if (found !== undefined) { cur = found; continue; }
+    let slot = (key * 40503 >>> 4) & HM;
+    while (keys[slot] !== -1 && keys[slot] !== key) slot = (slot + 1) & HM;
+    if (keys[slot] === key) { cur = vals[slot]; continue; }
     emit(cur);
     if (next === 4096) {
       emit(clear);
-      table = new Map(); next = eoi + 1; size = minCodeSize + 1;
+      keys.fill(-1); next = eoi + 1; size = minCodeSize + 1;
     } else {
       if (next >= (1 << size)) size++;
-      table.set(key, next++);
+      keys[slot] = key; vals[slot] = next++;
     }
     cur = k;
   }
@@ -5250,8 +5275,13 @@ function lzw(minCodeSize, indices, sink) {
   sink.byte(0);   // block terminator
 }
 
-function gifEncode(frames, w, h, delayMs, pal, used, onProgress) {
-  const s = new ByteSink(w * h * frames.length / 2 + (1 << 16));
+/* Written a frame at a time, so the export never holds more than two indexed
+   frames. Palette entry 255 is kept for "same as the frame before", which is
+   most of a chart from one step to the next and compresses to almost nothing. */
+const GIF_SAME = 255;
+
+function gifWriter(w, h, delayMs, pal, used) {
+  const s = new ByteSink(w * h * 4);
   s.str('GIF89a');
   s.short(w); s.short(h);
   s.byte(0xF7);          // global colour table, 8 bits per channel, 256 entries
@@ -5265,17 +5295,21 @@ function gifEncode(frames, w, h, delayMs, pal, used, onProgress) {
   s.byte(3); s.byte(1); s.short(0); s.byte(0);
 
   const delay = Math.round(delayMs / 10);   // GIF counts hundredths
-  frames.forEach((idx, i) => {
-    s.byte(0x21); s.byte(0xF9); s.byte(4);
-    s.byte(0x04);                            // disposal: leave in place
-    s.short(delay); s.byte(0); s.byte(0);
-    s.byte(0x2C); s.short(0); s.short(0); s.short(w); s.short(h); s.byte(0);
-    s.byte(8);
-    lzw(8, idx, s);
-    if (onProgress) onProgress(i + 1, frames.length);
-  });
-  s.byte(0x3B);
-  return s.done();
+  const diff = new Uint8Array(w * h);
+  let prev = null;
+  return {
+    add(idx) {
+      if (prev) for (let q = 0; q < idx.length; q++) diff[q] = idx[q] === prev[q] ? GIF_SAME : idx[q];
+      s.byte(0x21); s.byte(0xF9); s.byte(4);
+      s.byte(0x05);                            // leave in place, has transparency
+      s.short(delay); s.byte(GIF_SAME); s.byte(0);
+      s.byte(0x2C); s.short(0); s.short(0); s.short(w); s.short(h); s.byte(0);
+      s.byte(8);
+      lzw(8, prev ? diff : idx, s);
+      prev = idx;
+    },
+    done() { s.byte(0x3B); return s.done(); },
+  };
 }
 
 /* ------------------------------------------------------------ GIF capture - */
@@ -5295,16 +5329,19 @@ const gifModal = $('gif-modal');
    that is not one of its options — turns the export into an infinite loop that
    renders the same frame until the tab is killed. */
 const gifOpts = () => ({
-  width: Math.max(160, Math.min(1600, Math.round(+$('gif-width').value) || 640)),
+  width: Math.max(160, Math.min(1600, Math.round(+$('gif-width').value) || 1600)),
   stride: Math.max(1, Math.round(+$('gif-stride').value) || 1),
-  delay: Math.max(20, Math.min(1000, Math.round(+$('gif-delay').value) || 120)),
+  delay: Math.max(20, Math.min(1000, Math.round(+$('gif-delay').value) || 300)),
 });
 
 function gifPlan() {
   const o = gifOpts();
   const n = Math.ceil(NT / o.stride);
-  const gh = Math.round(o.width / ASPECT) + HEADER_H + BAR_H;
-  return { ...o, frames: n, w: o.width, h: gh };
+  // The header and the bar grow with the image, as they do on the stills.
+  const scale = Math.max(1, o.width / 640);
+  const [head, barH] = chromeH(scale);
+  const mapH = Math.round(o.width * H / W);
+  return { ...o, frames: n, w: o.width, h: mapH + head + barH, mapH, scale };
 }
 
 function gifEstimate() {
@@ -5376,9 +5413,11 @@ function composeFrame(ctx, w, h, mapH, opt = {}) {
   // at 480 px the title and the credit were fighting for the same right-hand
   // corner and overlapping.
   const specNow = LUTS[state.field];
-  const sub = cap.sub || [MODELS[state.model].label, DOMAIN_META[state.domain].label,
+  // The Europe frame is not named: the map shows what it covers.
+  const sub = cap.sub || [MODELS[state.model].label,
+               isSynoptic(state.domain) ? null : DOMAIN_META[state.domain].label,
                specNow ? specNow.title
-                 : D.vector ? 'vapour transport flow' : 'wind flow'].join(' · ');
+                 : D.vector ? 'vapour transport flow' : 'wind flow'].filter(Boolean).join(' · ');
   ctx.font = `${11 * s}px ui-sans-serif, system-ui, sans-serif`;
   ctx.fillText(sub, 12 * s, 43 * s);
 
@@ -5393,7 +5432,8 @@ function composeFrame(ctx, w, h, mapH, opt = {}) {
 
   // The credit is measured first and the bar sized around it, rather than both
   // being given fixed widths and left to collide at the narrow export size.
-  const cred = (SRC.credit === 'DWD' ? 'DWD ICON-EU' : SRC.credit) + ' · © Ryan Vella';
+  const cred = (state.model === 'ifs' ? 'ECMWF IFS'
+    : SRC.credit === 'DWD' ? 'DWD ICON-EU' : SRC.credit) + ' | Dr Ryan Vella ©';
   ctx.font = `${10 * s}px ui-sans-serif, system-ui, sans-serif`;
   const credW = ctx.measureText(cred).width;
 
@@ -5450,9 +5490,10 @@ async function makeGif() {
   if (gifBusy) return;
   gifBusy = true;
   const p = gifPlan();
-  const mapH = p.h - HEADER_H - BAR_H;
+  const mapH = p.mapH;
   const wasPlaying = state.playing;
   const wasTf = state.tf;
+  const wasDpr = DPR;
   setPlaying(false);
 
   const out = document.createElement('canvas');
@@ -5469,11 +5510,10 @@ async function makeGif() {
     return new Promise((r) => setTimeout(r, 0));   // let the browser paint
   };
 
-  /* Each frame is drawn twice — once to sample colours for the palette, once to
-     index against it — rather than drawn once and kept. Keeping the RGBA would
-     be ~170 MB at the largest setting, which is how you crash a phone; drawing
-     is cheap by comparison, and the indexed copies that *are* kept are a
-     quarter the size. */
+  /* The palette is sampled from a spread of frames first, then every frame is
+     drawn, indexed and compressed in turn. Keeping the RGBA of them all would
+     be several hundred MB at the largest setting, which is how you crash a
+     phone. */
   const render = (i) => {
     setTime(i);
     rasterKey = null;
@@ -5481,43 +5521,55 @@ async function makeGif() {
     // Advance the streaklines between frames so the flow moves rather than
     // freezing into the same tangle on every one.
     if (flowOn()) for (let k = 0; k < 6; k++) drawParticles(stepParticles(0.016));
-    composeFrame(octx, p.w, p.h, mapH);
+    composeFrame(octx, p.w, p.h, mapH, { scale: p.scale });
     return octx.getImageData(0, 0, p.w, p.h).data;
   };
 
   try {
-    // Pass one: sample for the palette. The stride keeps the sample near
-    // 150k colours whatever the size and frame count, so the median cut costs
-    // the same on a 73-frame 800 px export as on a 20-frame 480 px one.
-    const totalPx = p.w * p.h * p.frames;
-    const sampleStep = Math.max(7, Math.ceil(totalPx / 150000));
+    /* Draw the map at the size it is written out at, as the daily stills do,
+       rather than enlarging the one on screen. */
+    DPR = Math.max(1, p.w / W);
+    for (const cv of [cvMap, cvFlow]) {
+      cv.width = Math.round(W * DPR);
+      cv.height = Math.round(H * DPR);
+    }
+    ctxG.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctxF.setTransform(DPR, 0, 0, DPR, 0, 0);
+    rasterStep = W / p.w;
+    exportGrid = {};
+
+    const at = [];
+    for (let i = 0; i < NT; i += p.stride) at.push(i);
+
+    // Pass one: about 150k colours from up to 16 frames spread over the run,
+    // the last one included.
+    const nPick = Math.min(16, at.length);
+    const pick = Array.from({ length: nPick },
+      (_, k) => at[Math.round(k * (at.length - 1) / Math.max(1, nPick - 1))]);
+    const sampleStep = Math.max(7, Math.ceil(p.w * p.h * nPick / 150000));
     const samples = [];
-    for (let f = 0, i = 0; i < NT; i += p.stride, f++) {
-      const img = render(i);
-      for (let q = 0; q < img.length / 4; q += sampleStep) {
+    for (let f = 0; f < nPick; f++) {
+      await say('Choosing colours…', 0.15 * f / nPick);
+      const img = render(pick[f]);
+      for (let q = f % sampleStep; q < img.length / 4; q += sampleStep) {
         samples.push(img[q * 4], img[q * 4 + 1], img[q * 4 + 2]);
       }
-      if (f % 4 === 0) await say(`Rendering frame ${f + 1} of ${p.frames}…`, 0.4 * f / p.frames);
     }
-
-    await say('Choosing 256 colours…', 0.42);
-    const { pal, used } = medianCut(Uint8Array.from(samples), 256);
+    const { pal, used } = medianCut(Uint8Array.from(samples), GIF_SAME);
     const map = makeMapper(pal, used);
 
-    // Pass two: index every pixel against the palette.
-    const frames = [];
-    for (let f = 0, i = 0; i < NT; i += p.stride, f++) {
-      const img = render(i);
+    // Pass two: index every pixel against the palette and write the frame.
+    const gif = gifWriter(p.w, p.h, p.delay, pal, used);
+    for (let f = 0; f < at.length; f++) {
+      await say(`Rendering frame ${f + 1} of ${at.length}…`, 0.15 + 0.85 * f / at.length);
+      const img = render(at[f]);
       const idx = new Uint8Array(p.w * p.h);
       for (let q = 0, o = 0; q < idx.length; q++, o += 4) {
         idx[q] = map(img[o], img[o + 1], img[o + 2]);
       }
-      frames.push(idx);
-      if (f % 4 === 0) await say(`Quantising frame ${f + 1} of ${p.frames}…`, 0.45 + 0.37 * f / p.frames);
+      gif.add(idx);
     }
-
-    await say('Compressing…', 0.82);
-    const bytes = gifEncode(frames, p.w, p.h, p.delay, pal, used, null);
+    const bytes = gif.done();
 
     const blob = new Blob([bytes], { type: 'image/gif' });
     const url = URL.createObjectURL(blob);
@@ -5535,9 +5587,13 @@ async function makeGif() {
   } finally {
     go.disabled = false;
     gifBusy = false;
+    rasterStep = null;
+    exportGrid = null;
+    DPR = wasDpr;
     setTime(wasTf);
     rasterKey = null;
-    drawAll();
+    // Puts the canvases back at screen resolution and redraws, as for the stills.
+    resize();
     syncTime();
     if (wasPlaying) setPlaying(true);
   }
